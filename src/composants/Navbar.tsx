@@ -1,73 +1,42 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { usePanier } from '../context/PanierContext'
 
 export default function Navbar() {
   const navigate = useNavigate()
+  const [menuOuvert, setMenuOuvert] = useState(false)
   const { user, profile, isAdmin, deconnexion } = useAuth()
   const { totalArticles } = usePanier()
 
   const handleDeconnexion = async () => {
     await deconnexion()
     navigate('/')
+    setMenuOuvert(false)
   }
 
+  const fermerMenu = () => setMenuOuvert(false)
+
   return (
-    <nav className="bg-black text-white px-6 py-4 flex items-center justify-between sticky top-0 z-50 shadow-lg">
-
-      {/* Logo */}
-      <h1
-        onClick={() => navigate('/')}
-        className="text-sm font-bold bg-pink-500 text-white hover:bg-pink-600 rounded-lg px-4 py-2 cursor-pointer transition"
-        style={{ fontFamily: 'Georgia, serif' }}
-      >
-        AMKO PARFUMERIE
-      </h1>
-
-      {/* Liens */}
-      <div className="hidden md:flex items-center space-x-6 text-sm font-medium">
-        <Link to="/"         className="hover:text-pink-400 transition">Accueil</Link>
-        <Link to="/products" className="hover:text-pink-400 transition">Boutique</Link>
-        <Link to="/contact"  className="hover:text-pink-400 transition">Contact</Link>
-        {isAdmin && (
-          <Link to="/admin" className="text-pink-400 hover:text-pink-300 font-bold transition">
-            ⚙️ Admin
-          </Link>
-        )}
-      </div>
-
-      {/* Droite : panier + auth */}
-      <div className="flex items-center gap-3">
-
-        {/* Panier */}
-        <button onClick={() => navigate('/panier')}
-          className="relative bg-pink-500 hover:bg-pink-600 text-white p-2.5 rounded-full transition shadow">
-          🛒
-          {totalArticles > 0 && (
-            <span className="absolute -top-1 -right-1 bg-white text-pink-600 text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center shadow">
-              {totalArticles}
-            </span>
-          )}
-        </button>
-
-        {/* Auth */}
-        {user ? (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-400 hidden md:block">
-              👤 {profile?.nom || user.email}
-            </span>
-            <button onClick={handleDeconnexion}
-              className="text-xs border border-gray-600 hover:border-pink-500 hover:text-pink-400 px-3 py-2 rounded-full transition">
-              Déconnexion
-            </button>
-          </div>
-        ) : (
-          <button onClick={() => navigate('/login')}
-            className="text-xs bg-white text-gray-900 hover:bg-pink-500 hover:text-white font-bold px-4 py-2 rounded-full transition shadow">
-            Connexion
+    <header className="amko-nav-shell">
+      <nav className="amko-nav" aria-label="Navigation principale">
+        <Link to="/" className="amko-brand" onClick={fermerMenu}><span>SENE</span><small>ORA</small></Link>
+        <div className="amko-nav-links">
+          <Link to="/" className="amko-nav-link">Accueil</Link>
+          <Link to="/products" className="amko-nav-link">La boutique</Link>
+          <Link to="/contact" className="amko-nav-link">Contact</Link>
+          {isAdmin && <Link to="/admin" className="amko-nav-link">Administration</Link>}
+        </div>
+        <div className="amko-nav-actions">
+          {user ? <button className="amko-account-button" onClick={handleDeconnexion} title={`Déconnexion${profile?.nom ? ` de ${profile.nom}` : ''}`}>Déconnexion</button> : <button className="amko-account-button" onClick={() => navigate('/login')}>Connexion</button>}
+          <button className="amko-cart-button" onClick={() => navigate('/panier')} aria-label={`Ouvrir le panier, ${totalArticles} article${totalArticles > 1 ? 's' : ''}`}>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L20.5 8H6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/><circle cx="9.5" cy="20" r="1" fill="currentColor"/><circle cx="17" cy="20" r="1" fill="currentColor"/></svg>
+            {totalArticles > 0 && <span>{totalArticles}</span>}
           </button>
-        )}
-      </div>
-    </nav>
+          <button className="amko-menu-toggle" onClick={() => setMenuOuvert(!menuOuvert)} aria-expanded={menuOuvert} aria-label={menuOuvert ? 'Fermer le menu' : 'Ouvrir le menu'}><span /><span /></button>
+        </div>
+      </nav>
+      {menuOuvert && <div className="amko-mobile-menu"><Link to="/" onClick={fermerMenu}>Accueil</Link><Link to="/products" onClick={fermerMenu}>La boutique</Link><Link to="/contact" onClick={fermerMenu}>Contact</Link>{isAdmin && <Link to="/admin" onClick={fermerMenu}>Administration</Link>}{user && <span>Connecté{profile?.nom ? ` : ${profile.nom}` : ''}</span>}</div>}
+    </header>
   )
 }
