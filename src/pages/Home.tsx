@@ -31,66 +31,66 @@ export default function Home() {
   }
 
   return (
-    <main className="amko-page">
-      <section className="amko-hero">
-        <div className="amko-hero-copy">
-          <p className="amko-eyebrow">SENEORA<span>·</span> SÉLECTION DE FRAGRANCES</p>
+    <main className="seneora-page">
+      <section className="seneora-hero">
+        <div className="seneora-hero-copy">
+          <p className="seneora-eyebrow">SENEORA<span>·</span> SÉLECTION DE FRAGRANCES</p>
           <h1>Une fragrance.<br /><em>Une signature.</em></h1>
-          <p className="amko-hero-intro">Découvrez des parfums choisis pour accompagner vos moments, vos envies et votre personnalité.</p>
-          <div className="amko-hero-actions">
-            <button className="amko-button amko-button-dark" onClick={() => navigate('/products')}>Explorer la boutique <span aria-hidden="true">↗</span></button>
-            <button className="amko-text-link" onClick={() => navigate('/contact')}>Besoin d’un conseil ?</button>
+          <p className="seneora-hero-intro">Découvrez des parfums choisis pour accompagner vos moments, vos envies et votre personnalité.</p>
+          <div className="seneora-hero-actions">
+            <button className="seneora-button seneora-button-dark" onClick={() => navigate('/products')}>Explorer la boutique <span aria-hidden="true">↗</span></button>
+            <button className="seneora-text-link" onClick={() => navigate('/contact')}>Besoin d’un conseil ?</button>
           </div>
-          <div className="amko-hero-note"><span className="amko-note-line" /> Une sélection pour chaque personnalité</div>
+          <div className="seneora-hero-note"><span className="seneora-note-line" /> Une sélection pour chaque personnalité</div>
         </div>
-        <div className="amko-hero-visual" aria-label="Flacon de parfum de la collection AMKO">
-          <div className="amko-hero-orbit" />
-          <div className="amko-hero-image-wrap"><img src="/images_Parf/image1.jpeg" alt="Flacon de parfum AMKO" /></div>
-          <div className="amko-image-caption"><span>LE PARFUM,</span><br />votre empreinte invisible.</div>
-          <span className="amko-hero-index">01 / AMKO</span>
+        <div className="seneora-hero-visual" aria-label="Flacon de parfum de la collection SENEORA">
+          <div className="seneora-hero-orbit" />
+          <div className="seneora-hero-image-wrap"><img src="/images_Parf/image1.jpeg" alt="Flacon de parfum SENEORA" /></div>
+          <div className="seneora-image-caption"><span>LE PARFUM,</span><br />votre empreinte invisible.</div>
+          <span className="seneora-hero-index">01 / SENEORA</span>
         </div>
-        <a href="#univers" className="amko-scroll-cue"><span /> Défiler pour découvrir</a>
+        <a href="#univers" className="seneora-scroll-cue"><span /> Défiler pour découvrir</a>
       </section>
 
-      <section className="amko-benefits" aria-label="Nos engagements">
+      <section className="seneora-benefits" aria-label="Nos engagements">
         <div><span>01</span><p>Une sélection pensée avec soin</p></div>
         <div><span>02</span><p>Conseil personnalisé</p></div>
         <div><span>03</span><p>Commande simple et rapide</p></div>
       </section>
 
-      <section className="amko-section amko-univers" id="univers">
-        <div className="amko-section-heading">
-          <div><p className="amko-eyebrow">TROUVEZ VOTRE UNIVERS</p><h2>Le parfum vous ressemble.</h2></div>
+      <section className="seneora-section seneora-univers" id="univers">
+        <div className="seneora-section-heading">
+          <div><p className="seneora-eyebrow">TROUVEZ VOTRE UNIVERS</p><h2>Le parfum vous ressemble.</h2></div>
           <p>Explorez nos inspirations et laissez-vous guider vers votre prochaine fragrance.</p>
         </div>
-        <div className="amko-univers-grid">
+        <div className="seneora-univers-grid">
           {univers.map((item, index) => (
-            <button key={item.nom} className="amko-univers-card" onClick={() => navigate(`/products?categorie=${item.nom}`)} aria-label={`Découvrir les parfums ${item.nom}`}>
+            <button key={item.nom} className="seneora-univers-card" onClick={() => navigate(`/products?categorie=${item.nom}`)} aria-label={`Découvrir les parfums ${item.nom}`}>
               <img src={item.image} alt="" loading="lazy" />
-              <span className="amko-univers-shade" />
-              <span className="amko-univers-number">0{index + 1}</span>
-              <span className="amko-univers-content"><span className="amko-univers-name">{item.nom}</span><span className="amko-univers-description">{item.description}</span><span className="amko-univers-link">Découvrir <span aria-hidden="true">↗</span></span></span>
+              <span className="seneora-univers-shade" />
+              <span className="seneora-univers-number">0{index + 1}</span>
+              <span className="seneora-univers-content"><span className="seneora-univers-name">{item.nom}</span><span className="seneora-univers-description">{item.description}</span><span className="seneora-univers-link">Découvrir <span aria-hidden="true">↗</span></span></span>
             </button>
           ))}
         </div>
       </section>
 
-      <section className="amko-featured">
-        <div className="amko-section amko-featured-inner">
-          <div className="amko-section-heading">
-            <div><p className="amko-eyebrow">À DÉCOUVRIR</p><h2>Nos fragrances choisies.</h2></div>
-            <button className="amko-text-link" onClick={() => navigate('/products')}>Toute la collection <span aria-hidden="true">↗</span></button>
+      <section className="seneora-featured">
+        <div className="seneora-section seneora-featured-inner">
+          <div className="seneora-section-heading">
+            <div><p className="seneora-eyebrow">À DÉCOUVRIR</p><h2>Nos fragrances choisies.</h2></div>
+            <button className="seneora-text-link" onClick={() => navigate('/products')}>Toute la collection <span aria-hidden="true">↗</span></button>
           </div>
-          <div className="amko-product-grid">
+          <div className="seneora-product-grid">
             {produitsVedettes.map((product, index) => (
-              <article key={product.id} className="amko-product-card">
-                <button className="amko-product-image" onClick={() => navigate('/products')} aria-label={`Voir ${product.name}`}>
+              <article key={product.id} className="seneora-product-card">
+                <button className="seneora-product-image" onClick={() => navigate('/products')} aria-label={`Voir ${product.name}`}>
                   <img src={product.image} alt={product.name} loading="lazy" />
-                  {index === 0 && <span className="amko-product-tag">Sélection AMKO</span>}
-                  <span className="amko-product-arrow" aria-hidden="true">↗</span>
+                  {index === 0 && <span className="seneora-product-tag">Sélection SENEORA</span>}
+                  <span className="seneora-product-arrow" aria-hidden="true">↗</span>
                 </button>
-                <div className="amko-product-details"><div><h3>{product.name}</h3><p>{product.categorie}</p></div><span className="amko-product-price">{prix(product.price)}</span></div>
-                <button className="amko-add-button" onClick={() => handleAjouter(product)} aria-label={`Ajouter ${product.name} au panier`}>
+                <div className="seneora-product-details"><div><h3>{product.name}</h3><p>{product.categorie}</p></div><span className="seneora-product-price">{prix(product.price)}</span></div>
+                <button className="seneora-add-button" onClick={() => handleAjouter(product)} aria-label={`Ajouter ${product.name} au panier`}>
                   {ajoutId === product.id ? 'Ajouté au panier ✓' : 'Ajouter au panier'}
                 </button>
               </article>
@@ -99,13 +99,13 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="amko-story">
-        <div className="amko-story-mark" aria-hidden="true">A</div>
-        <div className="amko-story-copy"><p className="amko-eyebrow">L’ESPRIT AMKO</p><h2>Le luxe d’un choix<br /><em>qui vous appartient.</em></h2><p>Un parfum se choisit avec le cœur. AMKO vous accompagne dans la découverte de fragrances qui vous ressemblent, avec une attention portée à chaque détail.</p><button className="amko-button amko-button-light" onClick={() => navigate('/contact')}>Parlons de vos envies <span aria-hidden="true">↗</span></button></div>
-        <div className="amko-story-image"><img src="/images_Parf/box3.jpeg" alt="Coffret parfum de la sélection AMKO" loading="lazy" /></div>
+      <section className="seneora-story">
+        <div className="seneora-story-mark" aria-hidden="true">S</div>
+        <div className="seneora-story-copy"><p className="seneora-eyebrow">L’ESPRIT SENEORA</p><h2>Le luxe d’un choix<br /><em>qui vous appartient.</em></h2><p>Un parfum se choisit avec le cœur. SENEORA vous accompagne dans la découverte de fragrances qui vous ressemblent, avec une attention portée à chaque détail.</p><button className="seneora-button seneora-button-light" onClick={() => navigate('/contact')}>Parlons de vos envies <span aria-hidden="true">↗</span></button></div>
+        <div className="seneora-story-image"><img src="/images_Parf/box3.jpeg" alt="Coffret parfum de la sélection SENEORA" loading="lazy" /></div>
       </section>
 
-      <section className="amko-last-call"><p className="amko-eyebrow">VOTRE PROCHAINE SIGNATURE VOUS ATTEND</p><h2>Et si vous trouviez<br /><em>votre prochain parfum ?</em></h2><button className="amko-button amko-button-dark" onClick={() => navigate('/products')}>Voir la boutique <span aria-hidden="true">↗</span></button></section>
+      <section className="seneora-last-call"><p className="seneora-eyebrow">VOTRE PROCHAINE SIGNATURE VOUS ATTEND</p><h2>Et si vous trouviez<br /><em>votre prochain parfum ?</em></h2><button className="seneora-button seneora-button-dark" onClick={() => navigate('/products')}>Voir la boutique <span aria-hidden="true">↗</span></button></section>
       <Footer />
     </main>
   )

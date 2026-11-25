@@ -27,7 +27,7 @@ const PanierContext = createContext<PanierContextType | null>(null)
 export function PanierProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<PanierItem[]>(() => {
     try {
-      const sauvegarde = localStorage.getItem('amko_panier')
+      const sauvegarde = localStorage.getItem('seneora_panier') ?? localStorage.getItem('amko_panier')
       return sauvegarde ? JSON.parse(sauvegarde) : []
     } catch {
       return []
@@ -35,7 +35,8 @@ export function PanierProvider({ children }: { children: ReactNode }) {
   })
   //  2. Sauvegarder dans localStorage à chaque changement
   useEffect(() => {
-    localStorage.setItem('amko_panier', JSON.stringify(items))
+    localStorage.setItem('seneora_panier', JSON.stringify(items))
+    localStorage.removeItem('amko_panier')
   }, [items])
 
   const ajouterAuPanier = (produit: Omit<PanierItem, 'quantite'>) => {

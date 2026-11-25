@@ -76,7 +76,7 @@ export default function Admin() {
       {/* ───── NAVBAR ADMIN ───── */}
       <nav className="bg-gradient-to-r from-gray-900 to-pink-900 text-white px-6 py-4 flex items-center justify-between shadow">
         <div className="flex items-center gap-3">
-          <span className="text-2xl font-extrabold text-pink-400" style={{ fontFamily: 'Georgia, serif' }}>AMKO</span>
+          <span className="text-2xl font-extrabold text-pink-400" style={{ fontFamily: 'Georgia, serif' }}>SENEORA</span>
           <span className="bg-pink-500 text-xs font-bold px-2 py-1 rounded-full">ADMIN</span>
         </div>
         <div className="flex items-center gap-4">

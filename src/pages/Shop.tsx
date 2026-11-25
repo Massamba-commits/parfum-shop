@@ -50,45 +50,45 @@ export default function Shop() {
   }
 
   return (
-    <main className="amko-page amko-shop-page">
-      <section className="amko-shop-intro">
-        <p className="amko-eyebrow">LA SÉLECTION AMKO</p>
+    <main className="seneora-page seneora-shop-page">
+      <section className="seneora-shop-intro">
+        <p className="seneora-eyebrow">LA SÉLECTION SENEORA</p>
         <h1>La boutique <em>des fragrances.</em></h1>
         <p>Parcourez notre collection et trouvez le parfum qui accompagnera votre signature.</p>
       </section>
 
-      <section className="amko-shop-content" aria-label="Catalogue de parfums">
-        <div className="amko-shop-toolbar">
-          <label className="amko-search-field">
+      <section className="seneora-shop-content" aria-label="Catalogue de parfums">
+        <div className="seneora-shop-toolbar">
+          <label className="seneora-search-field">
             <span className="sr-only">Rechercher un parfum</span>
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" strokeWidth="1.5"/><path d="m16 16 4.5 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
             <input type="search" placeholder="Rechercher un parfum ou une note…" value={recherche} onChange={(event) => setRecherche(event.target.value)} />
           </label>
-          <label className="amko-sort-field"><span>Trier par</span><select value={tri} onChange={(event) => setTri(event.target.value as Tri)}><option>Pertinence</option><option>Prix croissant</option><option>Prix décroissant</option></select></label>
+          <label className="seneora-sort-field"><span>Trier par</span><select value={tri} onChange={(event) => setTri(event.target.value as Tri)}><option>Pertinence</option><option>Prix croissant</option><option>Prix décroissant</option></select></label>
         </div>
 
-        <div className="amko-shop-categories" aria-label="Filtrer par univers">
+        <div className="seneora-shop-categories" aria-label="Filtrer par univers">
           {categories.map((item) => <button key={item} onClick={() => choisirCategorie(item)} aria-pressed={categorie === item} className={categorie === item ? 'is-active' : ''}>{item}</button>)}
         </div>
 
-        <div className="amko-shop-results"><span>{produitsFiltres.length} fragrance{produitsFiltres.length > 1 ? 's' : ''}</span>{(categorie !== 'Tous' || recherche) && <button onClick={() => { setRecherche(''); choisirCategorie('Tous') }}>Effacer les filtres ×</button>}</div>
+        <div className="seneora-shop-results"><span>{produitsFiltres.length} fragrance{produitsFiltres.length > 1 ? 's' : ''}</span>{(categorie !== 'Tous' || recherche) && <button onClick={() => { setRecherche(''); choisirCategorie('Tous') }}>Effacer les filtres ×</button>}</div>
 
-        {produitsFiltres.length === 0 ? <div className="amko-shop-empty"><span>⌕</span><h2>Aucune fragrance trouvée</h2><p>Essayez un autre nom ou explorez un autre univers.</p><button className="amko-button amko-button-dark" onClick={() => { setRecherche(''); choisirCategorie('Tous') }}>Voir toute la collection</button></div> : (
-          <div className="amko-shop-grid">
+        {produitsFiltres.length === 0 ? <div className="seneora-shop-empty"><span>⌕</span><h2>Aucune fragrance trouvée</h2><p>Essayez un autre nom ou explorez un autre univers.</p><button className="seneora-button seneora-button-dark" onClick={() => { setRecherche(''); choisirCategorie('Tous') }}>Voir toute la collection</button></div> : (
+          <div className="seneora-shop-grid">
             {produitsFiltres.map((product) => (
-              <article key={product.id} className="amko-shop-card">
-                <div className="amko-shop-image">
+              <article key={product.id} className="seneora-shop-card">
+                <div className="seneora-shop-image">
                   <img src={product.image} alt={product.name} loading="lazy" />
                   <span>{product.categorie}</span>
                 </div>
-                <div className="amko-shop-card-info"><div><h2>{product.name}</h2><p>{product.description}</p></div><strong>{prix(product.price)}</strong></div>
-                <button className="amko-add-button" onClick={() => handleAjouter(product)}>{ajoutId === product.id ? 'Ajouté au panier ✓' : 'Ajouter au panier'}</button>
+                <div className="seneora-shop-card-info"><div><h2>{product.name}</h2><p>{product.description}</p></div><strong>{prix(product.price)}</strong></div>
+                <button className="seneora-add-button" onClick={() => handleAjouter(product)}>{ajoutId === product.id ? 'Ajouté au panier ✓' : 'Ajouter au panier'}</button>
               </article>
             ))}
           </div>
         )}
       </section>
-      <section className="amko-shop-contact"><p className="amko-eyebrow">BESOIN D’UN CONSEIL ?</p><h2>Choisir un parfum, c’est personnel.</h2><p>Écrivez-nous : nous serons heureux de vous orienter dans votre choix.</p><button className="amko-button amko-button-dark" onClick={() => navigate('/contact')}>Nous contacter <span aria-hidden="true">↗</span></button></section>
+      <section className="seneora-shop-contact"><p className="seneora-eyebrow">BESOIN D’UN CONSEIL ?</p><h2>Choisir un parfum, c’est personnel.</h2><p>Écrivez-nous : nous serons heureux de vous orienter dans votre choix.</p><button className="seneora-button seneora-button-dark" onClick={() => navigate('/contact')}>Nous contacter <span aria-hidden="true">↗</span></button></section>
       <Footer />
     </main>
   )
