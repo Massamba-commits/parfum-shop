@@ -1,108 +1,137 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { supabase } from '../supabase'
 import type { User } from '@supabase/supabase-js'
+import { AuthContext } from './authContextValue'
+import type { UserProfile } from './authContextValue'
 
-export interface UserProfile {
-  id: string
-  nom: string
-  email: string
-  role: 'user' | 'admin'
+async function lireProfil(userId: string): Promise<UserProfile | null> {
+  const { data, error } = await supabase
+    .from('utilisateurs')
+    .select('id, nom, email, role')
+    .eq('id', userId)
+    .maybeSingle()
+
+  if (error) throw error
+  return data as UserProfile | null
 }
-
-interface AuthContextType {
-  user: User | null
-  profile: UserProfile | null
-  loading: boolean
-  isAdmin: boolean
-  inscription: (email: string, password: string, nom: string) => Promise<void>
-  connexion: (email: string, password: string) => Promise<UserProfile | null> // ✅ retourne le profil
-  deconnexion: () => Promise<void>
-}
-
-const AuthContext = createContext<AuthContextType | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser]       = useState<User | null>(null)
+  const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const chargerProfil = async (userId: string) => {
-    const { data } = await supabase
-      .from('utilisateurs')
-      .select('*')
-      .eq('id', userId)
-      .single()
-    if (data) setProfile(data)
-    return data as UserProfile | null
-  }
-
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null)
-      if (session?.user) chargerProfil(session.user.id)
+    let actif = true
+    let evenementAuthRecu = false
+    let requeteProfil = 0
+
+    const chargerProfil = async (userId: string, numeroRequete: number) => {
+      try {
+        const profil = await lireProfil(userId)
+        if (!actif || numeroRequete !== requeteProfil) return
+        setProfile(profil)
+      } catch {
+        if (!actif || numeroRequete !== requeteProfil) return
+        setProfile(null)
+      } finally {
+        if (actif && numeroRequete === requeteProfil) setLoading(false)
+      }
+    }
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      evenementAuthRecu = true
+      const utilisateur = session?.user ?? null
+      const numeroRequete = ++requeteProfil
+
+      setUser(utilisateur)
+      if (!utilisateur) {
+        setProfile(null)
+        setLoading(false)
+        return
+      }
+
+      setProfile(null)
+      setLoading(true)
+      // Supabase recommande de différer les appels réseau hors du callback auth.
+      window.setTimeout(() => { void chargerProfil(utilisateur.id, numeroRequete) }, 0)
+    })
+
+    // Couvre les versions/configurations qui ne livrent pas INITIAL_SESSION au listener.
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!actif || evenementAuthRecu) return
+      const utilisateur = session?.user ?? null
+      const numeroRequete = ++requeteProfil
+      setUser(utilisateur)
+      if (!utilisateur) {
+        setProfile(null)
+        setLoading(false)
+      } else {
+        setProfile(null)
+        void chargerProfil(utilisateur.id, numeroRequete)
+      }
+    }).catch(() => {
+      if (!actif || evenementAuthRecu) return
+      setUser(null)
+      setProfile(null)
       setLoading(false)
     })
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
-      if (session?.user) chargerProfil(session.user.id)
-      else setProfile(null)
-    })
-
-    return () => subscription.unsubscribe()
+    return () => {
+      actif = false
+      requeteProfil += 1
+      subscription.unsubscribe()
+    }
   }, [])
 
-  // ➕ Inscription
   const inscription = async (email: string, password: string, nom: string) => {
-    const { data, error } = await supabase.auth.signUp({ email, password })
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: { nom: nom.trim() },
+        emailRedirectTo: `${window.location.origin}/login?confirmed=1`,
+      },
+    })
     if (error) throw error
-    if (data.user) {
-      const { error: insertError } = await supabase
-        .from('utilisateurs')
-        .insert([{ id: data.user.id, nom, email, role: 'user' }])
-      if (insertError) console.error('Erreur insert utilisateur:', insertError.message)
-    }
+    return !data.session
   }
 
-  // 🔐 Connexion — retourne le profil pour la redirection
+  const renvoyerConfirmation = async (email: string) => {
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+      options: { emailRedirectTo: `${window.location.origin}/login?confirmed=1` },
+    })
+    if (error) throw error
+  }
+
   const connexion = async (email: string, password: string): Promise<UserProfile | null> => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (error) throw error
+    if (!data.user) return null
 
-    if (data.user) {
-      const { data: profil } = await supabase
-        .from('utilisateurs')
-        .select('*')
-        .eq('id', data.user.id)
-        .single()
-
-      if (profil) {
-        setProfile(profil)
-        return profil as UserProfile  // ✅ retourne le profil avec le rôle
-      }
-    }
-    return null
+    const profil = await lireProfil(data.user.id)
+    if (!profil) throw new Error('Le profil du compte est introuvable. Contactez l’administrateur.')
+    setUser(data.user)
+    setProfile(profil)
+    setLoading(false)
+    return profil
   }
 
-  // 🚪 Déconnexion
   const deconnexion = async () => {
-    await supabase.auth.signOut()
+    const { error } = await supabase.auth.signOut()
+    if (error) throw error
     setProfile(null)
     setUser(null)
+    setLoading(false)
   }
 
   const isAdmin = profile?.role === 'admin'
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, isAdmin, inscription, connexion, deconnexion }}>
-      {!loading && children}
+    <AuthContext.Provider value={{ user, profile, loading, isAdmin, inscription, renvoyerConfirmation, connexion, deconnexion }}>
+      {children}
     </AuthContext.Provider>
   )
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth doit être dans AuthProvider')
-  return ctx
 }

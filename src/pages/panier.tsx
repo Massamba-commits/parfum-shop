@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { usePanier } from '../context/PanierContext'
+import { usePanier } from '../context/usePanier'
 import { sauvegarderCommande } from '../Services/commandesService'
 import Footer from '../composants/Footer'
+import { useAuth } from '../context/useAuth'
 
 const prix = (montant: number) => `${montant.toLocaleString('fr-FR')} FCFA`
 
 export default function Panier() {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const { items, retirerDuPanier, modifierQuantite, viderPanier, totalArticles, totalPrix } = usePanier()
   const [loading, setLoading] = useState(false)
   const [commande, setCommande] = useState(false)
@@ -16,9 +18,13 @@ export default function Panier() {
   const totalFinal = totalPrix + fraisLivraison
 
   const commander = async () => {
+    if (!user) {
+      navigate('/login?next=%2Fpanier')
+      return
+    }
     setLoading(true)
     try {
-      await sauvegarderCommande({ items, total: totalFinal, frais_livraison: fraisLivraison, statut: 'en attente' })
+      await sauvegarderCommande({ items })
       viderPanier()
       setCommande(true)
     } catch {
@@ -78,8 +84,8 @@ export default function Panier() {
           <div className="seneora-summary-lines"><div><span>Sous-total</span><strong>{prix(totalPrix)}</strong></div><div><span>Livraison</span><strong>{fraisLivraison === 0 ? 'Offerte' : prix(fraisLivraison)}</strong></div></div>
           {fraisLivraison > 0 && <p className="seneora-shipping-note">Livraison offerte dès 50 000 FCFA d’achat.</p>}
           <div className="seneora-summary-total"><span>Total à régler</span><strong>{prix(totalFinal)}</strong></div>
-          <button className="seneora-order-button" onClick={commander} disabled={loading}>{loading ? 'Enregistrement en cours…' : 'Envoyer ma demande'}<span aria-hidden="true">↗</span></button>
-          <p className="seneora-order-note">Votre commande sera enregistrée en attente de confirmation.</p>
+          <button className="seneora-order-button" onClick={commander} disabled={loading}>{loading ? 'Enregistrement en cours…' : user ? 'Envoyer ma demande' : 'Se connecter pour commander'}<span aria-hidden="true">↗</span></button>
+          <p className="seneora-order-note">{user ? 'Le prix, les frais et le stock sont vérifiés au moment de la commande.' : 'La connexion est nécessaire pour enregistrer et suivre votre commande.'}</p>
         </aside>
       </div>
       <Footer />

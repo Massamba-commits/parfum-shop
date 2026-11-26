@@ -1,7 +1,7 @@
 import { supabase } from '../supabase'
 
 export interface Produit {
-  id?: number
+  id: number
   name: string
   price: number
   image: string
@@ -14,7 +14,7 @@ export interface Produit {
 export const lireProduits = async (): Promise<Produit[]> => {
   const { data, error } = await supabase
     .from('produits')
-    .select('*')
+    .select('id, name, price, image, description, categorie, stock')
     .order('name')
 
   if (error) throw error

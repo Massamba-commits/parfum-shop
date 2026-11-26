@@ -1,73 +1,39 @@
-# React + TypeScript + Vite
+# Seneora Parfumerie
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Boutique en ligne développée avec React, TypeScript, Vite et Supabase.
 
-Currently, two official plugins are available:
+## Configurer le projet Supabase
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Dans le nouveau projet Supabase Seneora, ouvre **SQL Editor**.
+2. Copie et exécute le contenu de [`supabase/setup-seneora.sql`](supabase/setup-seneora.sql). Ce script crée les tables, les règles RLS, le profil utilisateur à l'inscription et la fonction sécurisée de création de commande.
+3. Exécute [`supabase/seed-produits.sql`](supabase/seed-produits.sql) pour importer les 20 articles déjà présents dans l'ancien catalogue local.
+4. Dans **Authentication > URL Configuration**, règle l'URL du site et autorise les redirections de confirmation, par exemple `http://localhost:5173/**` en développement et `https://ton-domaine/**` en production.
+5. Crée un compte depuis le site. Le rôle par défaut est `user`. Les commandes nécessitent un compte connecté. Pour promouvoir le compte administrateur, exécute depuis SQL Editor, en remplaçant l'adresse :
 
-## React Compiler
+   ```sql
+   update public.utilisateurs
+   set role = 'admin'
+   where email = 'votre-email@example.com';
+   ```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Le script de configuration est destiné à un projet neuf. Si tu as déjà créé les tables ou des règles RLS dans ce projet, vérifie-les avant d'exécuter ce script. Le seed ignore les identifiants déjà présents et peut être relancé sans créer de doublons.
 
-## Expanding the ESLint configuration
+## Variables locales
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Configure `.env` avec l'URL du projet et sa clé publishable (ou anon) :
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```env
+VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+VITE_SUPABASE_KEY=<publishable-key>
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+N'ajoute jamais une clé `service_role` ou `sb_secret_*` à une variable `VITE_*`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Démarrer l'application
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```sh
+npm install
+npm run dev
 ```
+
+Commandes disponibles : `npm run build`, `npm run lint`, `npm run preview`.

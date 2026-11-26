@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Footer from '../composants/Footer'
-import { products } from '../data/products'
-import { usePanier } from '../context/PanierContext'
+import { useProduits } from '../hooks/useProduits'
+import type { Produit } from '../Services/ProduitsService'
+import { usePanier } from '../context/usePanier'
 
-const produitsVedettes = products.slice(0, 4)
 const univers = [
   { nom: 'Femme', description: 'Des sillages délicats et affirmés.', image: '/images_Parf/image3.jpeg' },
   { nom: 'Homme', description: 'Des notes fraîches, boisées, intenses.', image: '/images_Parf/Sauvage.jpeg' },
@@ -16,9 +16,11 @@ const prix = (montant: number) => `${montant.toLocaleString('fr-FR')} FCFA`
 export default function Home() {
   const navigate = useNavigate()
   const { ajouterAuPanier } = usePanier()
+  const { produits, loading: chargementProduits, erreur: erreurProduits, recharger } = useProduits()
+  const produitsVedettes = produits.slice(0, 4)
   const [ajoutId, setAjoutId] = useState<number | null>(null)
 
-  const handleAjouter = (product: typeof products[number]) => {
+  const handleAjouter = (product: Produit) => {
     ajouterAuPanier({
       id: product.id,
       name: product.name,
@@ -79,8 +81,15 @@ export default function Home() {
         <div className="seneora-section seneora-featured-inner">
           <div className="seneora-section-heading">
             <div><p className="seneora-eyebrow">À DÉCOUVRIR</p><h2>Nos fragrances choisies.</h2></div>
-            <button className="seneora-text-link" onClick={() => navigate('/products')}>Toute la collection <span aria-hidden="true">↗</span></button>
+            <button className="seneora-text-link" onClick={() => navigate('/products')}>Toute la collection ({produits.length}) <span aria-hidden="true">↗</span></button>
           </div>
+          {chargementProduits ? (
+            <div className="seneora-catalogue-state" role="status">Chargement de la sélection…</div>
+          ) : erreurProduits ? (
+            <div className="seneora-catalogue-state" role="alert"><p>{erreurProduits}</p><button className="seneora-text-link" onClick={() => void recharger()}>Réessayer</button></div>
+          ) : produitsVedettes.length === 0 ? (
+            <div className="seneora-catalogue-state">La sélection sera bientôt disponible.</div>
+          ) : (
           <div className="seneora-product-grid">
             {produitsVedettes.map((product, index) => (
               <article key={product.id} className="seneora-product-card">
@@ -96,6 +105,7 @@ export default function Home() {
               </article>
             ))}
           </div>
+          )}
         </div>
       </section>
 

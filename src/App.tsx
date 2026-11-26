@@ -14,7 +14,7 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <PanierProvider>
-          <div className="min-h-screen bg-gray-100">
+          <div className="min-h-screen seneora-app-shell">
             <Routes>
               {/* Pages avec Navbar */}
               <Route path="/" element={<><Navbar /><Home /></>} />

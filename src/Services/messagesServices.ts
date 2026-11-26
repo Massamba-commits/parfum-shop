@@ -12,13 +12,11 @@ export interface Message {
 
 // ➕ Envoyer un message
 export const envoyerMessage = async (msg: Omit<Message, 'id' | 'date' | 'lu'>) => {
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('messages')
     .insert([{ ...msg, lu: false }])
-    .select()
 
   if (error) throw error
-  return data
 }
 
 // 📖 Lire tous les messages

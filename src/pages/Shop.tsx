@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { products } from '../data/products'
 import Footer from '../composants/Footer'
-import { usePanier } from '../context/PanierContext'
+import { useProduits } from '../hooks/useProduits'
+import type { Produit } from '../Services/ProduitsService'
+import { usePanier } from '../context/usePanier'
 
 const categories = ['Tous', 'Femme', 'Homme', 'Mixte'] as const
 type Categorie = typeof categories[number]
@@ -13,24 +14,18 @@ export default function Shop() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { ajouterAuPanier } = usePanier()
-  const initialCategorie = categories.find((item) => item === searchParams.get('categorie')) ?? 'Tous'
-  const [categorie, setCategorie] = useState<Categorie>(initialCategorie)
+  const { produits, loading: chargementProduits, erreur: erreurProduits, recharger } = useProduits()
+  const categorie = categories.find((item) => item === searchParams.get('categorie')) ?? 'Tous'
   const [tri, setTri] = useState<Tri>('Pertinence')
   const [recherche, setRecherche] = useState('')
   const [ajoutId, setAjoutId] = useState<number | null>(null)
 
-  useEffect(() => {
-    const param = searchParams.get('categorie')
-    setCategorie(categories.find((item) => item === param) ?? 'Tous')
-  }, [searchParams])
-
   const choisirCategorie = (value: Categorie) => {
-    setCategorie(value)
     if (value === 'Tous') setSearchParams({})
     else setSearchParams({ categorie: value })
   }
 
-  const produitsFiltres = useMemo(() => products
+  const produitsFiltres = useMemo(() => produits
     .filter((product) => {
       const matchCat = categorie === 'Tous' || product.categorie === categorie
       const terme = recherche.trim().toLocaleLowerCase('fr')
@@ -41,9 +36,9 @@ export default function Shop() {
       if (tri === 'Prix croissant') return a.price - b.price
       if (tri === 'Prix décroissant') return b.price - a.price
       return 0
-    }), [categorie, recherche, tri])
+    }), [categorie, recherche, tri, produits])
 
-  const handleAjouter = (product: typeof products[number]) => {
+  const handleAjouter = (product: Produit) => {
     ajouterAuPanier({ id: product.id, name: product.name, price: product.price, image: product.image, description: product.description })
     setAjoutId(product.id)
     window.setTimeout(() => setAjoutId((current) => current === product.id ? null : current), 1800)
@@ -73,7 +68,7 @@ export default function Shop() {
 
         <div className="seneora-shop-results"><span>{produitsFiltres.length} fragrance{produitsFiltres.length > 1 ? 's' : ''}</span>{(categorie !== 'Tous' || recherche) && <button onClick={() => { setRecherche(''); choisirCategorie('Tous') }}>Effacer les filtres ×</button>}</div>
 
-        {produitsFiltres.length === 0 ? <div className="seneora-shop-empty"><span>⌕</span><h2>Aucune fragrance trouvée</h2><p>Essayez un autre nom ou explorez un autre univers.</p><button className="seneora-button seneora-button-dark" onClick={() => { setRecherche(''); choisirCategorie('Tous') }}>Voir toute la collection</button></div> : (
+        {chargementProduits ? <div className="seneora-shop-state" role="status">Chargement du catalogue…</div> : erreurProduits ? <div className="seneora-shop-state" role="alert"><p>{erreurProduits}</p><button className="seneora-button seneora-button-dark" onClick={() => void recharger()}>Réessayer</button></div> : produitsFiltres.length === 0 ? <div className="seneora-shop-empty"><span>⌕</span><h2>{produits.length === 0 ? 'Le catalogue est vide' : 'Aucune fragrance trouvée'}</h2><p>{produits.length === 0 ? 'Les produits disponibles apparaîtront ici.' : 'Essayez un autre nom ou explorez un autre univers.'}</p>{produits.length > 0 && <button className="seneora-button seneora-button-dark" onClick={() => { setRecherche(''); choisirCategorie('Tous') }}>Voir toute la collection</button>}</div> : (
           <div className="seneora-shop-grid">
             {produitsFiltres.map((product) => (
               <article key={product.id} className="seneora-shop-card">

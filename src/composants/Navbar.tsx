@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
-import { usePanier } from '../context/PanierContext'
+import { useAuth } from '../context/useAuth'
+import { usePanier } from '../context/usePanier'
 
 export default function Navbar() {
   const navigate = useNavigate()
