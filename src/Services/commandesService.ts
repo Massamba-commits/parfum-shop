@@ -11,14 +11,43 @@ export interface Commande {
   user_id?: string
 }
 
-// ➕ Sauvegarder une commande
-export const sauvegarderCommande = async (commande: Pick<Commande, 'items'>) => {
-  const { data, error } = await supabase.rpc('seneora_creer_commande', {
-    p_items: commande.items.map(({ id, quantite }) => ({ id, quantite })),
+export interface DetailsLivraison {
+  nom: string
+  telephone: string
+  region: string
+  commune: string
+  adresse: string
+  instructions: string
+}
+
+export interface CheckoutPaiement {
+  checkoutUrl: string
+  commandeId: number
+}
+
+export const creerCheckoutPaytech = async (
+  commande: Pick<Commande, 'items'>,
+  livraison: DetailsLivraison,
+): Promise<CheckoutPaiement> => {
+  const { data, error } = await supabase.functions.invoke('paytech-create-checkout', {
+    body: {
+      items: commande.items.map(({ id, quantite }) => ({ id, quantite })),
+      livraison,
+    },
   })
 
-  if (error) throw error
-  return data
+  if (error) {
+    const response = (error as { context?: unknown }).context
+    if (response instanceof Response) {
+      const payload = await response.clone().json().catch(() => null) as { error?: unknown } | null
+      if (typeof payload?.error === 'string') throw new Error(payload.error)
+    }
+    throw error
+  }
+  if (!data?.checkoutUrl || !data?.commandeId) {
+    throw new Error('Le lien de paiement n’a pas pu être créé.')
+  }
+  return { checkoutUrl: data.checkoutUrl as string, commandeId: Number(data.commandeId) }
 }
 
 // 📖 Lire toutes les commandes

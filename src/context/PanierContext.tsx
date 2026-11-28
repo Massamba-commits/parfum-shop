@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react';
 import { PanierContext } from './panierContextValue'
 import type { PanierItem } from './panierContextValue'
@@ -44,7 +44,7 @@ export function PanierProvider({ children }: { children: ReactNode }) {
     )
   }
 
-  const viderPanier = () => setItems([])
+  const viderPanier = useCallback(() => setItems([]), [])
 
   const totalArticles = items.reduce((acc, i) => acc + i.quantite, 0)
   const totalPrix = items.reduce((acc, i) => acc + i.price * i.quantite, 0)

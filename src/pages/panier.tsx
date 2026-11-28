@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { usePanier } from '../context/usePanier'
-import { sauvegarderCommande } from '../Services/commandesService'
+import { creerCheckoutPaytech } from '../Services/commandesService'
+import type { DetailsLivraison } from '../Services/commandesService'
 import Footer from '../composants/Footer'
 import { useAuth } from '../context/useAuth'
 
@@ -9,10 +10,11 @@ const prix = (montant: number) => `${montant.toLocaleString('fr-FR')} FCFA`
 
 export default function Panier() {
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const { items, retirerDuPanier, modifierQuantite, viderPanier, totalArticles, totalPrix } = usePanier()
   const [loading, setLoading] = useState(false)
-  const [commande, setCommande] = useState(false)
+  const [erreurCommande, setErreurCommande] = useState('')
+  const [livraison, setLivraison] = useState<DetailsLivraison>({ nom: '', telephone: '', region: '', commune: '', adresse: '', instructions: '' })
 
   const fraisLivraison = totalPrix > 50000 ? 0 : 2500
   const totalFinal = totalPrix + fraisLivraison
@@ -22,31 +24,34 @@ export default function Panier() {
       navigate('/login?next=%2Fpanier')
       return
     }
+    setErreurCommande('')
+    if (!livraison.nom.trim() || !livraison.telephone.trim() || !livraison.region || !livraison.commune.trim() || !livraison.adresse.trim()) {
+      setErreurCommande('Complète les informations de livraison pour continuer.')
+      return
+    }
     setLoading(true)
     try {
-      await sauvegarderCommande({ items })
-      viderPanier()
-      setCommande(true)
-    } catch {
-      window.alert("Erreur lors de l'enregistrement de la commande. Réessayez.")
+      const checkout = await creerCheckoutPaytech({ items }, livraison)
+      sessionStorage.setItem('seneora_commande_en_cours', String(checkout.commandeId))
+      window.location.assign(checkout.checkoutUrl)
+    } catch (error) {
+      const message = error instanceof Error ? error.message.toLowerCase() : ''
+      setErreurCommande(message.includes('payment_service_not_configured')
+        ? 'Les clés PayTech ou l’adresse du site ne sont pas encore enregistrées dans Supabase.'
+        : message.includes('function not found') || message.includes('paytech-create-checkout') || message.includes('failed to send a request')
+          ? 'La fonction de paiement PayTech n’est pas encore déployée dans Supabase.'
+          : message.includes('payment_provider_rejected_request')
+            ? 'PayTech a refusé la demande. Vérifie les clés API et le mode test dans Supabase, puis consulte les journaux de la fonction.'
+            : message.includes('payment_provider_unavailable')
+              ? 'PayTech ne répond pas pour le moment. Réessaie plus tard.'
+              : message.includes('order_could_not_be_created')
+                ? 'La migration PayTech ou livraison manque dans Supabase, ou les informations de commande sont invalides.'
+        : message.includes('stock') || message.includes('insufficient_stock')
+          ? 'Le stock a changé. Modifie les quantités du panier puis réessaie.'
+          : 'Le paiement n’a pas pu être préparé. Dans Supabase, ouvre Edge Functions → paytech-create-checkout → Logs pour voir la cause exacte.')
     } finally {
       setLoading(false)
     }
-  }
-
-  if (commande) {
-    return (
-      <main className="seneora-page seneora-cart-page">
-        <section className="seneora-cart-state">
-          <span className="seneora-cart-success-icon" aria-hidden="true">✓</span>
-          <p className="seneora-eyebrow">DEMANDE ENREGISTRÉE</p>
-          <h1>Merci pour votre commande.</h1>
-          <p>Votre demande a bien été transmise. Notre équipe vous contactera pour confirmer les détails.</p>
-          <div className="seneora-cart-state-actions"><button className="seneora-button seneora-button-dark" onClick={() => navigate('/products')}>Continuer mes achats <span aria-hidden="true">↗</span></button><button className="seneora-text-link" onClick={() => navigate('/')}>Retour à l’accueil</button></div>
-        </section>
-        <Footer />
-      </main>
-    )
   }
 
   if (items.length === 0) {
@@ -84,8 +89,18 @@ export default function Panier() {
           <div className="seneora-summary-lines"><div><span>Sous-total</span><strong>{prix(totalPrix)}</strong></div><div><span>Livraison</span><strong>{fraisLivraison === 0 ? 'Offerte' : prix(fraisLivraison)}</strong></div></div>
           {fraisLivraison > 0 && <p className="seneora-shipping-note">Livraison offerte dès 50 000 FCFA d’achat.</p>}
           <div className="seneora-summary-total"><span>Total à régler</span><strong>{prix(totalFinal)}</strong></div>
-          <button className="seneora-order-button" onClick={commander} disabled={loading}>{loading ? 'Enregistrement en cours…' : user ? 'Envoyer ma demande' : 'Se connecter pour commander'}<span aria-hidden="true">↗</span></button>
-          <p className="seneora-order-note">{user ? 'Le prix, les frais et le stock sont vérifiés au moment de la commande.' : 'La connexion est nécessaire pour enregistrer et suivre votre commande.'}</p>
+          {user && <div className="seneora-delivery-form">
+            <p className="seneora-eyebrow">COORDONNÉES DE LIVRAISON</p>
+            <label>Nom du destinataire *<input value={livraison.nom} placeholder={profile?.nom || 'Nom complet'} onChange={(event) => setLivraison((current) => ({ ...current, nom: event.target.value }))} autoComplete="name" /></label>
+            <label>Téléphone *<input type="tel" value={livraison.telephone} onChange={(event) => setLivraison((current) => ({ ...current, telephone: event.target.value }))} placeholder="Ex. +221 77 000 00 00" autoComplete="tel" /></label>
+            <label>Région *<select value={livraison.region} onChange={(event) => setLivraison((current) => ({ ...current, region: event.target.value }))}><option value="">Choisir une région</option>{['Dakar', 'Diourbel', 'Fatick', 'Kaffrine', 'Kaolack', 'Kédougou', 'Kolda', 'Louga', 'Matam', 'Saint-Louis', 'Sédhiou', 'Tambacounda', 'Thiès', 'Ziguinchor'].map((region) => <option key={region}>{region}</option>)}</select></label>
+            <label>Commune / ville *<input value={livraison.commune} onChange={(event) => setLivraison((current) => ({ ...current, commune: event.target.value }))} autoComplete="address-level2" /></label>
+            <label>Adresse détaillée *<textarea value={livraison.adresse} onChange={(event) => setLivraison((current) => ({ ...current, adresse: event.target.value }))} rows={3} autoComplete="street-address" /></label>
+            <label>Instructions au livreur<input value={livraison.instructions} onChange={(event) => setLivraison((current) => ({ ...current, instructions: event.target.value }))} placeholder="Repère, étage, heure souhaitée…" /></label>
+            {erreurCommande && <p className="seneora-form-error" role="alert">{erreurCommande}</p>}
+          </div>}
+          <p className="seneora-order-note">{user ? 'Le prix, les frais et le stock sont recalculés et vérifiés par le serveur avant le paiement.' : 'La connexion est nécessaire pour enregistrer et payer votre commande.'}</p>
+          <button className="seneora-order-button" onClick={commander} disabled={loading}>{loading ? 'Préparation du paiement…' : user ? 'Continuer vers le paiement' : 'Se connecter pour commander'}<span aria-hidden="true">↗</span></button>
         </aside>
       </div>
       <Footer />

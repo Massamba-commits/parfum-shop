@@ -10,6 +10,7 @@ interface Commande {
   statut: string
   date: string
   items: PanierItem[]
+  payment_status?: string
 }
 
 interface Message {
@@ -22,12 +23,27 @@ interface Message {
   lu: boolean
 }
 
+interface Livraison {
+  id: number
+  commande_id: number
+  nom_destinataire: string
+  telephone: string
+  region: string
+  commune: string
+  adresse: string
+  instructions: string
+  statut: string
+  transporteur: string
+  numero_suivi: string
+}
+
 export default function Admin() {
   const navigate = useNavigate()
   const { user, profile, isAdmin, deconnexion, loading: authLoading } = useAuth()
-  const [onglet, setOnglet] = useState<'commandes' | 'messages' | 'stats'>('stats')
+  const [onglet, setOnglet] = useState<'commandes' | 'livraisons' | 'messages' | 'stats'>('stats')
   const [commandes, setCommandes] = useState<Commande[]>([])
   const [messages, setMessages] = useState<Message[]>([])
+  const [livraisons, setLivraisons] = useState<Livraison[]>([])
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState('')
   const [erreurAction, setErreurAction] = useState('')
@@ -47,17 +63,19 @@ export default function Admin() {
     const charger = async () => {
       setLoading(true)
       setErreur('')
-      const [commandesResultat, messagesResultat] = await Promise.all([
+      const [commandesResultat, messagesResultat, livraisonsResultat] = await Promise.all([
         supabase.from('commandes').select('*').order('date', { ascending: false }),
         supabase.from('messages').select('*').order('date', { ascending: false }),
+        supabase.from('livraisons').select('*').order('cree_le', { ascending: false }),
       ])
 
       if (!actif) return
-      if (commandesResultat.error || messagesResultat.error) {
+      if (commandesResultat.error || messagesResultat.error || livraisonsResultat.error) {
         setErreur('Impossible de charger les données. Vérifiez les règles RLS et réessayez.')
       } else {
         setCommandes((commandesResultat.data || []) as Commande[])
         setMessages((messagesResultat.data || []) as Message[])
+        setLivraisons((livraisonsResultat.data || []) as Livraison[])
       }
       setLoading(false)
     }
@@ -132,6 +150,15 @@ export default function Admin() {
     }
   }
 
+  const modifierLivraison = async (id: number, changements: Partial<Pick<Livraison, 'statut' | 'transporteur' | 'numero_suivi'>>) => {
+    setActionEnCours(`livraison-${id}`)
+    setErreurAction('')
+    const { data, error } = await supabase.from('livraisons').update(changements).eq('id', id).select('*').maybeSingle()
+    if (error || !data) setErreurAction('La livraison n’a pas pu être mise à jour. Vérifiez la migration Supabase et réessayez.')
+    else setLivraisons(prev => prev.map(l => l.id === id ? data as Livraison : l))
+    setActionEnCours(null)
+  }
+
   const handleDeconnexion = async () => {
     setErreurAction('')
     try {
@@ -142,7 +169,7 @@ export default function Admin() {
     }
   }
 
-  const totalRevenu = commandes.reduce((acc, c) => acc + Number(c.total || 0), 0)
+  const totalRevenu = commandes.reduce((acc, c) => acc + (c.payment_status === 'paid' || (!c.payment_status && !['en attente', 'annulée'].includes(c.statut)) ? Number(c.total || 0) : 0), 0)
   const messagesNonLus = messages.filter(m => !m.lu).length
   const commandesEnAttente = commandes.filter(c => c.statut === 'en attente').length
 
@@ -207,10 +234,10 @@ export default function Admin() {
 
         {/* ───── ONGLETS ───── */}
         <div className="seneora-admin-tabs" role="tablist" aria-label="Sections du tableau de bord">
-          {(['stats', 'commandes', 'messages'] as const).map((o) => (
+          {(['stats', 'commandes', 'livraisons', 'messages'] as const).map((o) => (
             <button key={o} onClick={() => setOnglet(o)} aria-selected={onglet === o} role="tab"
               className={onglet === o ? 'is-active' : ''}>
-              {o === 'stats' ? 'Vue générale' : o === 'commandes' ? 'Commandes' : 'Messages'}
+              {o === 'stats' ? 'Vue générale' : o === 'commandes' ? 'Commandes' : o === 'livraisons' ? `Livraisons${livraisons.length ? ` (${livraisons.length})` : ''}` : 'Messages'}
               {o === 'messages' && messagesNonLus > 0 && (
                 <span className="seneora-admin-tab-count">{messagesNonLus}</span>
               )}
@@ -277,7 +304,7 @@ export default function Admin() {
                 <table>
                   <thead className="bg-gray-50 border-b border-gray-100">
                     <tr>
-                      {['#ID', 'Articles', 'Total', 'Date', 'Statut', 'Action'].map((h) => (
+                      {['#ID', 'Articles', 'Total', 'Paiement', 'Date', 'Statut', 'Action'].map((h) => (
                         <th key={h} className="text-left px-4 py-3 font-semibold text-gray-600">{h}</th>
                       ))}
                     </tr>
@@ -288,6 +315,7 @@ export default function Admin() {
                         <td className="px-4 py-3 font-bold text-gray-700">#{c.id}</td>
                         <td className="px-4 py-3 text-gray-500">{c.items?.length || 0} article(s)</td>
                         <td className="px-4 py-3 font-bold text-pink-600">{Number(c.total).toLocaleString('fr-FR')} FCFA</td>
+                        <td className="px-4 py-3">{c.payment_status === 'paid' ? 'Payé' : c.payment_status === 'pending' ? 'En attente' : c.payment_status === 'failed' ? 'Échoué' : c.payment_status === 'cancelled' ? 'Annulé' : 'À vérifier'}</td>
                         <td className="px-4 py-3 text-gray-400">{new Date(c.date).toLocaleDateString('fr-FR')}</td>
                         <td className="px-4 py-3">
                           <span className={`${statutCouleur[c.statut] || 'seneora-status seneora-status-attente'}`}>
@@ -317,6 +345,19 @@ export default function Admin() {
               </div>
             )}
 
+            {onglet === 'livraisons' && (
+              <div className="seneora-admin-deliveries">
+                {livraisons.map((l) => (
+                  <article className="seneora-admin-delivery" key={l.id}>
+                    <div className="seneora-admin-delivery-heading"><div><p className="seneora-eyebrow">COMMANDE #{l.commande_id}</p><h2>{l.nom_destinataire}</h2><p>{l.telephone} · {l.commune}, {l.region}</p></div><select aria-label={`État de livraison commande ${l.commande_id}`} value={l.statut} disabled={actionEnCours === `livraison-${l.id}`} onChange={(e) => void modifierLivraison(l.id, { statut: e.target.value })}>{['à préparer', 'prête', 'prise en charge', 'en cours', 'livrée', 'échec', 'retournée'].map(s => <option key={s}>{s}</option>)}</select></div>
+                    <p className="seneora-admin-delivery-address">{l.adresse}{l.instructions ? ` · Note : ${l.instructions}` : ''}</p>
+                    <div className="seneora-admin-delivery-fields"><label>Transporteur<input defaultValue={l.transporteur} placeholder="Ex. coursier SENEORA" onBlur={(e) => { if (e.target.value !== l.transporteur) void modifierLivraison(l.id, { transporteur: e.target.value }) }} /></label><label>Numéro de suivi<input defaultValue={l.numero_suivi} placeholder="Référence de livraison" onBlur={(e) => { if (e.target.value !== l.numero_suivi) void modifierLivraison(l.id, { numero_suivi: e.target.value }) }} /></label></div>
+                  </article>
+                ))}
+                {!livraisons.length && <p className="seneora-admin-empty">Aucune livraison enregistrée.</p>}
+              </div>
+            )}
+
             {/* ───── MESSAGES ───── */}
             {onglet === 'messages' && (
               <div className="seneora-admin-message-list">
@@ -328,14 +369,14 @@ export default function Admin() {
                           {!m.lu && <span className="ml-2 bg-pink-500 text-white text-xs px-2 py-0.5 rounded-full">Nouveau</span>}
                         </p>
                         <p className="text-gray-400 text-sm">{m.email}</p>
-                        <p className="text-pink-500 text-sm font-semibold mt-1">{m.sujet || 'Sans sujet'}</p>
+                        <p className="font-bold text-gray-800">{m.sujet || 'Sans sujet'}</p>
                       </div>
                       <p className="text-xs text-gray-400">{new Date(m.date).toLocaleDateString('fr-FR')}</p>
                     </div>
                     <p className="text-gray-600 text-sm mt-3 leading-relaxed">{m.message}</p>
                     {!m.lu && (
                       <button disabled={actionEnCours === `message-${m.id}`} onClick={() => void marquerLu(m.id)}
-                        className="mt-3 text-xs text-pink-500 hover:text-pink-700 font-semibold transition">
+                        className="mt-3 text-xs text-brown-500 hover:text-brown-700 font-semibold transition">
                         {actionEnCours === `message-${m.id}` ? 'Enregistrement…' : '✔ Marquer comme lu'}
                       </button>
                     )}

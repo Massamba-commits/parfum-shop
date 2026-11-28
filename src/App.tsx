@@ -5,7 +5,9 @@ import Shop    from './pages/Shop'
 import Panier  from './pages/panier'
 import Contact from './pages/Contact'
 import Login   from './pages/login'
+import ResetPassword from './pages/ResetPassword'
 import Admin   from './pages/Admin'
+import PaymentResult from './pages/PaymentResult'
 import { PanierProvider } from './context/PanierContext'
 import { AuthProvider }   from './context/AuthContext'
 
@@ -24,6 +26,8 @@ function App() {
 
               {/* Pages sans Navbar */}
               <Route path="/login"  element={<Login />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="/paiement/retour" element={<PaymentResult />} />
               <Route path="/admin"  element={<Admin />} />
             </Routes>
           </div>

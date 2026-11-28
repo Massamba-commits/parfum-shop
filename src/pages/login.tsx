@@ -165,6 +165,7 @@ export default function Login() {
             {mode === 'inscription' && <label>Nom complet *<input type="text" name="nom" value={form.nom} onChange={handleChange} placeholder="Ex. Aminata Diallo" autoComplete="name" required /></label>}
             <label>Adresse e-mail *<input type="email" name="email" value={form.email} onChange={handleChange} placeholder="vous@exemple.com" autoComplete="email" required /></label>
             <label>Mot de passe *<input type="password" name="password" value={form.password} onChange={handleChange} placeholder="6 caractères minimum" autoComplete={mode === 'connexion' ? 'current-password' : 'new-password'} minLength={mode === 'inscription' ? 6 : undefined} required /></label>
+            {mode === 'connexion' && <Link to="/reset-password" className="seneora-reset-link">Mot de passe oublié ?</Link>}
             {mode === 'inscription' && <label>Confirmer le mot de passe *<input type="password" name="confirm" value={form.confirm} onChange={handleChange} placeholder="Répétez le mot de passe" autoComplete="new-password" required /></label>}
             {erreur && <p className="seneora-form-error" role="alert">{erreur}</p>}
             {emailConfirmation && <button className="seneora-confirm-resend" type="button" onClick={() => void handleRenvoyerConfirmation()} disabled={renvoiLoading}>{renvoiLoading ? 'Envoi en cours…' : 'Renvoyer le lien de confirmation'}</button>}

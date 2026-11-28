@@ -121,6 +121,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .seneora-order-button:hover { background: #67233c; }
 .seneora-order-button:disabled { opacity: .65; cursor: wait; }
 .seneora-order-button span { font-size: 15px; }
+.seneora-delivery-form { display: grid; gap: 13px; margin: 23px 0 12px; padding-top: 20px; border-top: 1px solid #e8e0d9; }
+.seneora-delivery-form .seneora-eyebrow { margin: 0; }
+.seneora-delivery-form label, .seneora-admin-delivery-fields label { display: grid; gap: 6px; color: #665b54; font-size: 10px; }
+.seneora-delivery-form input, .seneora-delivery-form select, .seneora-delivery-form textarea, .seneora-admin-delivery-fields input { width: 100%; min-height: 39px; padding: 9px 10px; border: 1px solid #ded5cd; border-radius: 2px; color: #382d29; background: #fff; font: 11px 'DM Sans', sans-serif; }
+.seneora-delivery-form textarea { resize: vertical; }
+.seneora-form-error { margin: 0; color: #a32d36; font-size: 10px; line-height: 1.5; }
+.seneora-payment-result { display: grid; min-height: 100vh; place-items: center; padding: 30px 18px; background: #f5f0ea; }
+.seneora-payment-card { width: min(100%, 520px); padding: 50px 40px; border: 1px solid #e5dbd4; background: #fffdfa; text-align: center; }
+.seneora-payment-icon { display: grid; width: 60px; height: 60px; place-items: center; margin: 24px auto; border: 1px solid #b99b92; border-radius: 50%; color: #8b555d; font: 30px 'DM Sans', sans-serif; }
+.seneora-payment-icon.is-success { color: #37745a; border-color: #9cc2ae; }
+.seneora-payment-icon.is-error { color: #a33d3d; border-color: #d7a6a6; }
+.seneora-payment-card h1 { margin: 0; font-size: clamp(27px, 5vw, 39px); }
+.seneora-payment-card > p:not(.seneora-eyebrow) { margin: 13px 0 24px; color: #817970; font-size: 12px; line-height: 1.8; }
+.seneora-payment-card .seneora-button { display: inline-flex; text-decoration: none; }
+.seneora-payment-receipt { display: block; margin: -7px 0 22px; color: #784650; font-size: 11px; }
+.seneora-admin-deliveries { display: grid; gap: 13px; }
+.seneora-admin-delivery { padding: 20px; border: 1px solid #e9e1d9; background: #fff; }
+.seneora-admin-delivery-heading { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; }
+.seneora-admin-delivery-heading .seneora-eyebrow { margin: 0 0 5px; }
+.seneora-admin-delivery-heading h2 { margin: 0 0 4px; font-size: 18px; }
+.seneora-admin-delivery-heading p:last-child, .seneora-admin-delivery-address { margin: 0; color: #817970; font-size: 11px; line-height: 1.7; }
+.seneora-admin-delivery-heading select { max-width: 180px; padding: 8px; border: 1px solid #e3d9d1; color: #4b172b; background: #fff; font: 11px 'DM Sans', sans-serif; }
+.seneora-admin-delivery-address { margin-top: 14px; padding: 12px; background: #f8f5f1; }
+.seneora-admin-delivery-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 13px; }
+.seneora-admin-empty { padding: 45px 20px; color: #817970; text-align: center; }
+@media (max-width: 560px) { .seneora-payment-card { padding: 38px 23px; }.seneora-admin-delivery-heading { flex-direction: column; }.seneora-admin-delivery-heading select { max-width: none; width: 100%; }.seneora-admin-delivery-fields { grid-template-columns: 1fr; } }
 .seneora-order-note { margin: 12px 0 0; color: #92877f; font-size: 9px; line-height: 1.6; text-align: center; }
 .seneora-cart-state { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 430px; padding: 55px 20px; text-align: center; }
 .seneora-cart-state h1, .seneora-cart-state h2 { margin: 0 0 10px; font-size: clamp(30px, 4vw, 42px); }
@@ -204,3 +230,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .seneora-admin-message-action:disabled { cursor: wait; opacity: .55; }
 @media (max-width: 760px) { .seneora-admin-nav { padding: 14px 20px; }.seneora-admin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }.seneora-admin-overview { grid-template-columns: 1fr; }.seneora-admin-main { padding: 42px 20px 65px; } }
 @media (max-width: 520px) { .seneora-admin-nav { align-items: flex-start; flex-direction: column; gap: 12px; }.seneora-admin-nav > div:last-child { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 10px; }.seneora-admin-user { display: none; }.seneora-admin-brand { font-size: 20px; }.seneora-admin-main { padding: 35px 15px 55px; }.seneora-admin-metric { min-height: 130px; padding: 15px; }.seneora-admin-tabs { gap: 0; overflow-x: auto; }.seneora-admin-tabs button { padding: 12px 10px; white-space: nowrap; }.seneora-admin-panel { padding: 17px; }.seneora-admin-alert { align-items: flex-start; flex-direction: column; } }
+
+.seneora-reset-link { align-self: flex-end; margin-top: -9px; color: #75414c; font-size: 10px; text-decoration: underline; }
+.seneora-reset-link:hover { color: #4b172b; }
+.seneora-reset-finished { display: grid; gap: 10px; }
+.seneora-reset-finished .seneora-button { text-decoration: none; }
+.seneora-reset-page .seneora-auth-card { align-self: center; }

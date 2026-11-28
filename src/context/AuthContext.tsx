@@ -106,6 +106,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error
   }
 
+  const demanderReinitialisation = async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/reset-password?update=1`,
+    })
+    if (error) throw error
+  }
+
+  const mettreAJourMotDePasse = async (password: string) => {
+    const { error } = await supabase.auth.updateUser({ password })
+    if (error) throw error
+  }
+
   const connexion = async (email: string, password: string): Promise<UserProfile | null> => {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (error) throw error
@@ -130,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isAdmin = profile?.role === 'admin'
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, isAdmin, inscription, renvoyerConfirmation, connexion, deconnexion }}>
+    <AuthContext.Provider value={{ user, profile, loading, isAdmin, inscription, renvoyerConfirmation, demanderReinitialisation, mettreAJourMotDePasse, connexion, deconnexion }}>
       {children}
     </AuthContext.Provider>
   )

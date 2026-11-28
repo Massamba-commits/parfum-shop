@@ -15,6 +15,8 @@ export interface AuthContextType {
   isAdmin: boolean
   inscription: (email: string, password: string, nom: string) => Promise<boolean>
   renvoyerConfirmation: (email: string) => Promise<void>
+  demanderReinitialisation: (email: string) => Promise<void>
+  mettreAJourMotDePasse: (password: string) => Promise<void>
   connexion: (email: string, password: string) => Promise<UserProfile | null>
   deconnexion: () => Promise<void>
 }
