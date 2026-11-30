@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../supabase'
@@ -37,6 +37,7 @@ interface Livraison {
   numero_suivi: string
   livreur_nom: string
   livreur_telephone: string
+  date_livraison_estimee: string | null
 }
 
 export default function Admin() {
@@ -51,6 +52,8 @@ export default function Admin() {
   const [erreurAction, setErreurAction] = useState('')
   const [actionEnCours, setActionEnCours] = useState<string | null>(null)
   const [tentative, setTentative] = useState(0)
+  // Les actualisations d'arrière-plan ne doivent pas remplacer le formulaire pendant la saisie.
+  const premiereChargeTerminee = useRef(false)
   const userId = user?.id
 
   // Redirection si pas admin
@@ -63,7 +66,7 @@ export default function Admin() {
     let actif = true
 
     const charger = async () => {
-      setLoading(true)
+      if (!premiereChargeTerminee.current) setLoading(true)
       setErreur('')
       const [commandesResultat, messagesResultat, livraisonsResultat] = await Promise.all([
         supabase.from('commandes').select('*').order('date', { ascending: false }),
@@ -79,12 +82,14 @@ export default function Admin() {
         setMessages((messagesResultat.data || []) as Message[])
         setLivraisons((livraisonsResultat.data || []) as Livraison[])
       }
+      premiereChargeTerminee.current = true
       setLoading(false)
     }
 
     void charger().catch(() => {
       if (actif) {
         setErreur('Une erreur est survenue lors du chargement du tableau de bord.')
+        premiereChargeTerminee.current = true
         setLoading(false)
       }
     })
@@ -152,13 +157,35 @@ export default function Admin() {
     }
   }
 
-  const modifierLivraison = async (id: number, changements: Partial<Pick<Livraison, 'statut' | 'transporteur' | 'numero_suivi' | 'livreur_nom' | 'livreur_telephone'>>) => {
+  const modifierLivraison = async (id: number, changements: Partial<Pick<Livraison, 'statut' | 'transporteur' | 'numero_suivi' | 'livreur_nom' | 'livreur_telephone' | 'date_livraison_estimee'>>) => {
     setActionEnCours(`livraison-${id}`)
     setErreurAction('')
-    const { data, error } = await supabase.from('livraisons').update(changements).eq('id', id).select('*').maybeSingle()
-    if (error || !data) setErreurAction('La livraison n’a pas pu être mise à jour. Vérifiez la migration Supabase et réessayez.')
-    else setLivraisons(prev => prev.map(l => l.id === id ? data as Livraison : l))
-    setActionEnCours(null)
+    const livraisonAvant = livraisons.find((livraison) => livraison.id === id)
+    let miseAJourEnregistree = false
+    try {
+      const { data, error } = await supabase.from('livraisons').update(changements).eq('id', id).select('*').maybeSingle()
+      if (error || !data) {
+        setErreurAction('La livraison n’a pas pu être mise à jour. Vérifiez les migrations Supabase et réessayez.')
+        return
+      }
+      const livraisonMiseAJour = data as Livraison
+      setLivraisons(prev => prev.map(l => l.id === id ? livraisonMiseAJour : l))
+      miseAJourEnregistree = true
+
+      // Seul un véritable changement de statut déclenche l'e-mail transactionnel.
+      if (changements.statut && livraisonAvant?.statut !== changements.statut) {
+        const { error: notificationError } = await supabase.functions.invoke('seneora-notifier-livraison', {
+          body: { livraisonId: id, ancienStatut: livraisonAvant?.statut, nouveauStatut: changements.statut },
+        })
+        if (notificationError) setErreurAction('Le statut a été enregistré, mais l’e-mail n’a pas pu être envoyé. Vérifiez la configuration Brevo et les journaux de la fonction.')
+      }
+    } catch {
+      setErreurAction(miseAJourEnregistree
+        ? 'Le statut a été enregistré, mais l’e-mail n’a pas pu être envoyé. Vérifiez la configuration Brevo et les journaux de la fonction.'
+        : 'La connexion a échoué pendant la mise à jour de la livraison.')
+    } finally {
+      setActionEnCours(null)
+    }
   }
 
   const handleDeconnexion = async () => {
@@ -354,7 +381,7 @@ export default function Admin() {
                     <div className="seneora-admin-delivery-heading"><div><p className="seneora-eyebrow">COMMANDE #{l.commande_id}</p><h2>{l.nom_destinataire}</h2><p>{l.telephone} · {l.commune}, {l.region}</p></div><select aria-label={`État de livraison commande ${l.commande_id}`} value={l.statut} disabled={actionEnCours === `livraison-${l.id}`} onChange={(e) => void modifierLivraison(l.id, { statut: e.target.value })}>{['à préparer', 'prête', 'prise en charge', 'en cours', 'livrée', 'échec', 'retournée'].map(s => <option key={s}>{s}</option>)}</select></div>
                     <p className="seneora-admin-delivery-address">{l.adresse}{l.instructions ? ` · Note : ${l.instructions}` : ''}</p>
                     {/* Le nom et le téléphone identifient le livreur affecté; le transporteur reste l'entreprise ou le service. */}
-                    <div className="seneora-admin-delivery-fields"><label>Transporteur<input defaultValue={l.transporteur} placeholder="Ex. coursier SENEORA" onBlur={(e) => { if (e.target.value !== l.transporteur) void modifierLivraison(l.id, { transporteur: e.target.value }) }} /></label><label>Numéro de suivi<input defaultValue={l.numero_suivi} placeholder="Référence de livraison" onBlur={(e) => { if (e.target.value !== l.numero_suivi) void modifierLivraison(l.id, { numero_suivi: e.target.value }) }} /></label><label>Nom du livreur<input defaultValue={l.livreur_nom} placeholder="Nom du livreur" onBlur={(e) => { if (e.target.value !== l.livreur_nom) void modifierLivraison(l.id, { livreur_nom: e.target.value }) }} /></label><label>Téléphone du livreur<input type="tel" defaultValue={l.livreur_telephone} placeholder="Ex. +221 77 000 00 00" onBlur={(e) => { if (e.target.value !== l.livreur_telephone) void modifierLivraison(l.id, { livreur_telephone: e.target.value }) }} /></label></div>
+                    <div className="seneora-admin-delivery-fields"><label>Transporteur<input defaultValue={l.transporteur} placeholder="Ex. coursier SENEORA" onBlur={(e) => { if (e.target.value !== l.transporteur) void modifierLivraison(l.id, { transporteur: e.target.value }) }} /></label><label>Numéro de suivi<input defaultValue={l.numero_suivi} placeholder="Référence de livraison" onBlur={(e) => { if (e.target.value !== l.numero_suivi) void modifierLivraison(l.id, { numero_suivi: e.target.value }) }} /></label><label>Nom du livreur<input defaultValue={l.livreur_nom} placeholder="Nom du livreur" onBlur={(e) => { if (e.target.value !== l.livreur_nom) void modifierLivraison(l.id, { livreur_nom: e.target.value }) }} /></label><label>Téléphone du livreur<input type="tel" defaultValue={l.livreur_telephone} placeholder="Ex. +221 77 000 00 00" onBlur={(e) => { if (e.target.value !== l.livreur_telephone) void modifierLivraison(l.id, { livreur_telephone: e.target.value }) }} /></label><label>Date estimée de livraison<input type="date" defaultValue={l.date_livraison_estimee || ''} onBlur={(e) => { const date = e.target.value || null; if (date !== l.date_livraison_estimee) void modifierLivraison(l.id, { date_livraison_estimee: date }) }} /></label></div>
                   </article>
                 ))}
                 {!livraisons.length && <p className="seneora-admin-empty">Aucune livraison enregistrée.</p>}

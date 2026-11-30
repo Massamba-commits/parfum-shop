@@ -28,6 +28,7 @@ interface LivraisonClient {
   numero_suivi: string
   livreur_nom: string
   livreur_telephone: string
+  date_livraison_estimee: string | null
   cree_le: string
   modifie_le: string
   livree_le: string | null
@@ -55,6 +56,14 @@ const formaterDate = (date?: string | null) => {
   return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short' }).format(valeurDate)
 }
 
+// Les dates estimées sont des dates calendrier (sans heure), affichées dans le fuseau local sénégalais.
+const formaterDateEstimee = (date?: string | null) => {
+  if (!date) return ''
+  const valeurDate = new Date(`${date}T12:00:00`)
+  if (Number.isNaN(valeurDate.getTime())) return ''
+  return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Africa/Dakar' }).format(valeurDate)
+}
+
 export default function SuiviCommandes() {
   const navigate = useNavigate()
   const { user, loading: authLoading } = useAuth()
@@ -80,7 +89,7 @@ export default function SuiviCommandes() {
       // Les politiques RLS Supabase restreignent ces résultats au client connecté.
       const [commandesResultat, livraisonsResultat] = await Promise.all([
         supabase.from('commandes').select('id,items,total,frais_livraison,statut,payment_status,date').order('date', { ascending: false }),
-        supabase.from('livraisons').select('id,commande_id,nom_destinataire,telephone,region,commune,adresse,statut,transporteur,numero_suivi,livreur_nom,livreur_telephone,cree_le,modifie_le,livree_le').order('cree_le', { ascending: false }),
+        supabase.from('livraisons').select('id,commande_id,nom_destinataire,telephone,region,commune,adresse,statut,transporteur,numero_suivi,livreur_nom,livreur_telephone,date_livraison_estimee,cree_le,modifie_le,livree_le').order('cree_le', { ascending: false }),
       ])
 
       if (!actif) return
@@ -156,6 +165,7 @@ export default function SuiviCommandes() {
                   <div className="seneora-tracking-section-title"><div><p className="seneora-eyebrow">LIVRAISON</p><h3>{livraison?.statut || 'En attente de préparation'}</h3></div>
                     {livraison?.livree_le && <time dateTime={livraison.livree_le}>Livrée le {formaterDate(livraison.livree_le)}</time>}
                   </div>
+                  {livraison?.date_livraison_estimee && <p className="seneora-tracking-estimate">Livraison estimée le <strong>{formaterDateEstimee(livraison.date_livraison_estimee)}</strong></p>}
 
                   {livraison ? <>
                     {/* La progression met en évidence les étapes déjà franchies et l'étape en cours. */}

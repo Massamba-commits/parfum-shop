@@ -3,3 +3,6 @@ verify_jwt = true
 
 [functions.paytech-ipn]
 verify_jwt = false
+
+[functions.seneora-notifier-livraison]
+verify_jwt = true
