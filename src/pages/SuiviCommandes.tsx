@@ -192,6 +192,13 @@ export default function SuiviCommandes() {
                   <summary>Voir les articles ({articles.length})</summary>
                   <ul>{articles.map((article, index) => <li key={`${article.id}-${index}`}><span>{article.name || 'Article'} × {article.quantite || 0}</span><strong>{formaterMontant(Number(article.price) * Number(article.quantite))}</strong></li>)}</ul>
                 </details>
+
+                {/* Le lien prépare le formulaire de contact avec la référence de cette commande. */}
+                <div className="seneora-tracking-card-actions">
+                  <Link className="seneora-tracking-contact-link" to={`/contact?commande=${commande.id}`}>
+                    Une question sur cette commande ? Contacter SENEORA <span aria-hidden="true">↗</span>
+                  </Link>
+                </div>
               </article>
             )
           })}
