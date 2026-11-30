@@ -35,6 +35,8 @@ interface Livraison {
   statut: string
   transporteur: string
   numero_suivi: string
+  livreur_nom: string
+  livreur_telephone: string
 }
 
 export default function Admin() {
@@ -150,7 +152,7 @@ export default function Admin() {
     }
   }
 
-  const modifierLivraison = async (id: number, changements: Partial<Pick<Livraison, 'statut' | 'transporteur' | 'numero_suivi'>>) => {
+  const modifierLivraison = async (id: number, changements: Partial<Pick<Livraison, 'statut' | 'transporteur' | 'numero_suivi' | 'livreur_nom' | 'livreur_telephone'>>) => {
     setActionEnCours(`livraison-${id}`)
     setErreurAction('')
     const { data, error } = await supabase.from('livraisons').update(changements).eq('id', id).select('*').maybeSingle()
@@ -351,7 +353,8 @@ export default function Admin() {
                   <article className="seneora-admin-delivery" key={l.id}>
                     <div className="seneora-admin-delivery-heading"><div><p className="seneora-eyebrow">COMMANDE #{l.commande_id}</p><h2>{l.nom_destinataire}</h2><p>{l.telephone} · {l.commune}, {l.region}</p></div><select aria-label={`État de livraison commande ${l.commande_id}`} value={l.statut} disabled={actionEnCours === `livraison-${l.id}`} onChange={(e) => void modifierLivraison(l.id, { statut: e.target.value })}>{['à préparer', 'prête', 'prise en charge', 'en cours', 'livrée', 'échec', 'retournée'].map(s => <option key={s}>{s}</option>)}</select></div>
                     <p className="seneora-admin-delivery-address">{l.adresse}{l.instructions ? ` · Note : ${l.instructions}` : ''}</p>
-                    <div className="seneora-admin-delivery-fields"><label>Transporteur<input defaultValue={l.transporteur} placeholder="Ex. coursier SENEORA" onBlur={(e) => { if (e.target.value !== l.transporteur) void modifierLivraison(l.id, { transporteur: e.target.value }) }} /></label><label>Numéro de suivi<input defaultValue={l.numero_suivi} placeholder="Référence de livraison" onBlur={(e) => { if (e.target.value !== l.numero_suivi) void modifierLivraison(l.id, { numero_suivi: e.target.value }) }} /></label></div>
+                    {/* Le nom et le téléphone identifient le livreur affecté; le transporteur reste l'entreprise ou le service. */}
+                    <div className="seneora-admin-delivery-fields"><label>Transporteur<input defaultValue={l.transporteur} placeholder="Ex. coursier SENEORA" onBlur={(e) => { if (e.target.value !== l.transporteur) void modifierLivraison(l.id, { transporteur: e.target.value }) }} /></label><label>Numéro de suivi<input defaultValue={l.numero_suivi} placeholder="Référence de livraison" onBlur={(e) => { if (e.target.value !== l.numero_suivi) void modifierLivraison(l.id, { numero_suivi: e.target.value }) }} /></label><label>Nom du livreur<input defaultValue={l.livreur_nom} placeholder="Nom du livreur" onBlur={(e) => { if (e.target.value !== l.livreur_nom) void modifierLivraison(l.id, { livreur_nom: e.target.value }) }} /></label><label>Téléphone du livreur<input type="tel" defaultValue={l.livreur_telephone} placeholder="Ex. +221 77 000 00 00" onBlur={(e) => { if (e.target.value !== l.livreur_telephone) void modifierLivraison(l.id, { livreur_telephone: e.target.value }) }} /></label></div>
                   </article>
                 ))}
                 {!livraisons.length && <p className="seneora-admin-empty">Aucune livraison enregistrée.</p>}

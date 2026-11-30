@@ -8,6 +8,7 @@ import Login   from './pages/login'
 import ResetPassword from './pages/ResetPassword'
 import Admin   from './pages/Admin'
 import PaymentResult from './pages/PaymentResult'
+import SuiviCommandes from './pages/SuiviCommandes'
 import { PanierProvider } from './context/PanierContext'
 import { AuthProvider }   from './context/AuthContext'
 
@@ -23,6 +24,7 @@ function App() {
               <Route path="/products" element={<><Navbar /><Shop /></>} />
               <Route path="/panier"   element={<><Navbar /><Panier /></>} />
               <Route path="/contact"  element={<><Navbar /><Contact /></>} />
+              <Route path="/mes-commandes" element={<><Navbar /><SuiviCommandes /></>} />
 
               {/* Pages sans Navbar */}
               <Route path="/login"  element={<Login />} />
