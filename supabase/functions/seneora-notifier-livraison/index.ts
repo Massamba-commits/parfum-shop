@@ -95,7 +95,8 @@ Deno.serve(async (request) => {
   if (compteError || !emailClient) return respond(422, { error: 'customer_email_not_found' })
 
   const statutLisible = libellesStatuts[livraison.statut] || livraison.statut
-  const estimation = formatDate(livraison.date_livraison_estimee)
+  // Ne pas afficher une ligne « non communiquée » dans l'e-mail si aucune date n'est définie.
+  const estimation = livraison.date_livraison_estimee ? formatDate(livraison.date_livraison_estimee) : ''
   const lienSuivi = `${siteUrl}/mes-commandes`
   const nomClient = livraison.nom_destinataire || 'Client SENEORA'
   const sujet = `Mise à jour de votre livraison · Commande #${livraison.commande_id}`
@@ -103,7 +104,7 @@ Deno.serve(async (request) => {
     `Bonjour ${nomClient},`,
     '',
     `Le statut de la livraison de votre commande #${livraison.commande_id} a changé : ${statutLisible}.`,
-    `Date estimée : ${estimation}.`,
+    estimation ? `Date estimée : ${estimation}.` : '',
     livraison.numero_suivi ? `Numéro de suivi : ${livraison.numero_suivi}.` : '',
     livraison.transporteur ? `Transporteur : ${livraison.transporteur}.` : '',
     '',
@@ -113,7 +114,7 @@ Deno.serve(async (request) => {
     'SENEORA',
   ].filter(Boolean).join('\n')
 
-  const html = `<!doctype html><html lang="fr"><body style="margin:0;padding:32px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f"><main style="max-width:560px;margin:auto;padding:32px;background:#fff;border:1px solid #e9e1d9"><p style="color:#8b555d;letter-spacing:3px;font-size:12px">SENEORA</p><h1 style="color:#4b172b;font-size:24px">Votre livraison évolue</h1><p>Bonjour ${escapeHtml(nomClient)},</p><p>Le statut de la livraison de votre commande <strong>#${livraison.commande_id}</strong> a changé.</p><p style="padding:16px;background:#f8f5f1"><strong>${escapeHtml(statutLisible)}</strong></p><p>Livraison estimée : <strong>${escapeHtml(estimation)}</strong></p>${livraison.transporteur ? `<p>Transporteur : ${escapeHtml(livraison.transporteur)}</p>` : ''}${livraison.numero_suivi ? `<p>Numéro de suivi : ${escapeHtml(livraison.numero_suivi)}</p>` : ''}<p style="margin-top:28px"><a href="${escapeHtml(lienSuivi)}" style="display:inline-block;padding:13px 18px;background:#4b172b;color:#fff;text-decoration:none">Voir ma commande</a></p><p style="margin-top:32px;color:#827c75;font-size:12px">Merci de votre confiance,<br>SENEORA</p></main></body></html>`
+  const html = `<!doctype html><html lang="fr"><body style="margin:0;padding:32px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f"><main style="max-width:560px;margin:auto;padding:32px;background:#fff;border:1px solid #e9e1d9"><p style="color:#8b555d;letter-spacing:3px;font-size:12px">SENEORA</p><h1 style="color:#4b172b;font-size:24px">Votre livraison évolue</h1><p>Bonjour ${escapeHtml(nomClient)},</p><p>Le statut de la livraison de votre commande <strong>#${livraison.commande_id}</strong> a changé.</p><p style="padding:16px;background:#f8f5f1"><strong>${escapeHtml(statutLisible)}</strong></p>${estimation ? `<p>Livraison estimée : <strong>${escapeHtml(estimation)}</strong></p>` : ''}${livraison.transporteur ? `<p>Transporteur : ${escapeHtml(livraison.transporteur)}</p>` : ''}${livraison.numero_suivi ? `<p>Numéro de suivi : ${escapeHtml(livraison.numero_suivi)}</p>` : ''}<p style="margin-top:28px"><a href="${escapeHtml(lienSuivi)}" style="display:inline-block;padding:13px 18px;background:#4b172b;color:#fff;text-decoration:none">Voir ma commande</a></p><p style="margin-top:32px;color:#827c75;font-size:12px">Merci de votre confiance,<br>SENEORA</p></main></body></html>`
 
   try {
     const brevoResponse = await fetch('https://api.brevo.com/v3/smtp/email', {

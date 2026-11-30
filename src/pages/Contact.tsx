@@ -1,9 +1,20 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Footer from '../composants/Footer'
 import { envoyerMessage } from '../Services/messagesServices'
+import { useAuth } from '../context/useAuth'
 
 export default function Contact() {
-  const [form, setForm] = useState({ nom: '', email: '', sujet: '', message: '' })
+  const [searchParams] = useSearchParams()
+  const { user, profile } = useAuth()
+  const numeroCommande = searchParams.get('commande')
+  // Quand le client vient du suivi, on préremplit ses coordonnées et la référence de commande.
+  const [form, setForm] = useState(() => ({
+    nom: profile?.nom || '',
+    email: user?.email || '',
+    sujet: numeroCommande ? 'Commande' : '',
+    message: numeroCommande ? `Bonjour, je vous contacte au sujet de ma commande n° ${numeroCommande}.\n\n` : '',
+  }))
   const [envoye, setEnvoye] = useState(false)
   const [loading, setLoading] = useState(false)
   const [erreur, setErreur] = useState('')
