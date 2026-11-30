@@ -148,18 +148,27 @@ export default function SuiviCommandes() {
             const etapeActuelle = livraison ? etapesLivraison.indexOf(livraison.statut) : -1
             const statutSpecial = livraison && ['échec', 'retournée'].includes(livraison.statut)
             const articles = Array.isArray(commande.items) ? commande.items : []
+            const statutPaiement = commande.payment_status || 'untracked'
+            const paiementEnAttente = statutPaiement === 'pending'
+            const paiementConfirme = statutPaiement === 'paid' || statutPaiement === 'completed'
+            const paiementEchoue = statutPaiement === 'failed' || statutPaiement === 'cancelled'
 
             return (
               <article className="seneora-tracking-card" key={commande.id}>
                 <div className="seneora-tracking-order-head">
                   <div><p className="seneora-eyebrow">COMMANDE N° {commande.id}</p><h2>{formaterDate(commande.date)}</h2></div>
-                  <div className="seneora-tracking-total"><span>Total réglé</span><strong>{formaterMontant(commande.total)}</strong></div>
+                  <div className="seneora-tracking-total"><span>{paiementConfirme ? 'Total réglé' : 'Total de la commande'}</span><strong>{formaterMontant(commande.total)}</strong></div>
                 </div>
 
                 <div className="seneora-tracking-payment">
-                  <span>Paiement</span><strong>{libellesPaiement[commande.payment_status || 'untracked'] || commande.payment_status || 'Non renseigné'}</strong>
+                  <span>Paiement</span><strong>{libellesPaiement[statutPaiement] || statutPaiement}</strong>
                   <span>Commande</span><strong>{commande.statut || 'En attente'}</strong>
                 </div>
+
+                {/* Le statut pending signifie que PayTech n'a pas encore confirmé le paiement. */}
+                {paiementEnAttente && <div className="seneora-tracking-payment-notice is-pending" role="status"><strong>Paiement en attente de confirmation</strong><p>Nous attendons la confirmation de PayTech. Votre commande sera préparée dès que le paiement sera validé. Si vous venez de payer, patientez quelques instants puis actualisez cette page.</p></div>}
+                {paiementConfirme && <div className="seneora-tracking-payment-notice is-paid" role="status"><strong>Paiement confirmé</strong><p>Votre paiement est validé. La boutique peut maintenant préparer votre commande.</p></div>}
+                {paiementEchoue && <div className="seneora-tracking-payment-notice is-failed" role="status"><strong>Paiement non confirmé</strong><p>Cette commande n’a pas été validée. Contactez SENEORA avant de repasser commande afin d’éviter un doublon.</p></div>}
 
                 <section className="seneora-tracking-delivery" aria-label={`Suivi de livraison de la commande ${commande.id}`}>
                   <div className="seneora-tracking-section-title"><div><p className="seneora-eyebrow">LIVRAISON</p><h3>{livraison?.statut || 'En attente de préparation'}</h3></div>
