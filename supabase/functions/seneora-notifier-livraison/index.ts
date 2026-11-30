@@ -21,9 +21,15 @@ const libellesStatuts: Record<string, string> = {
   'retournée': 'En retour vers la boutique',
 }
 
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-}[character] ?? character))
+// Échappe les valeurs dynamiques avant leur insertion dans le HTML de l'e-mail.
+const entitesHtml: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+}
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => entitesHtml[character] ?? character)
 
 const formatDate = (value: string | null) => {
   if (!value) return 'Non communiquée'
@@ -32,7 +38,7 @@ const formatDate = (value: string | null) => {
   return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Africa/Dakar' }).format(date)
 }
 
-Deno.serve(async (request) => {
+Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (request.method !== 'POST') return respond(405, { error: 'method_not_allowed' })
 
