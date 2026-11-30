@@ -268,6 +268,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .seneora-tracking-details { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 14px; padding: 15px; background: #f8f5f1; }
 .seneora-tracking-details > div { display: grid; align-content: start; gap: 6px; }
 .seneora-tracking-details strong { color: #49413c; font-size: 11px; font-weight: 600; line-height: 1.6; }
+.seneora-tracking-details a { color: #4b172b; text-decoration: underline; text-underline-offset: 2px; }
 .seneora-tracking-details small { color: #827c75; font-size: 10px; }
 .seneora-tracking-pending, .seneora-tracking-special-status { margin: 20px 0 0; padding: 14px; color: #6e5c58; background: #f8f5f1; font-size: 11px; line-height: 1.7; }
 .seneora-tracking-special-status { color: #793b40; background: #fbefed; }

@@ -26,6 +26,8 @@ interface LivraisonClient {
   statut: string
   transporteur: string
   numero_suivi: string
+  livreur_nom: string
+  livreur_telephone: string
   cree_le: string
   modifie_le: string
   livree_le: string | null
@@ -78,7 +80,7 @@ export default function SuiviCommandes() {
       // Les politiques RLS Supabase restreignent ces résultats au client connecté.
       const [commandesResultat, livraisonsResultat] = await Promise.all([
         supabase.from('commandes').select('id,items,total,frais_livraison,statut,payment_status,date').order('date', { ascending: false }),
-        supabase.from('livraisons').select('id,commande_id,nom_destinataire,telephone,region,commune,adresse,statut,transporteur,numero_suivi,cree_le,modifie_le,livree_le').order('cree_le', { ascending: false }),
+        supabase.from('livraisons').select('id,commande_id,nom_destinataire,telephone,region,commune,adresse,statut,transporteur,numero_suivi,livreur_nom,livreur_telephone,cree_le,modifie_le,livree_le').order('cree_le', { ascending: false }),
       ])
 
       if (!actif) return
@@ -169,6 +171,9 @@ export default function SuiviCommandes() {
                       <div><span>Adresse de livraison</span><strong>{livraison.nom_destinataire} · {livraison.adresse}, {livraison.commune}, {livraison.region}</strong><small>{livraison.telephone}</small></div>
                       <div><span>Transporteur</span><strong>{livraison.transporteur || 'À attribuer'}</strong></div>
                       {livraison.numero_suivi && <div><span>Numéro de suivi</span><strong>{livraison.numero_suivi}</strong></div>}
+                      {/* Les coordonnées du livreur ne sont montrées au client qu'après leur saisie par l'admin. */}
+                      {livraison.livreur_nom && <div><span>Livreur</span><strong>{livraison.livreur_nom}</strong></div>}
+                      {livraison.livreur_telephone && <div><span>Téléphone du livreur</span><strong><a href={`tel:${livraison.livreur_telephone}`}>{livraison.livreur_telephone}</a></strong></div>}
                     </div>
                   </> : <p className="seneora-tracking-pending">Les informations de livraison seront affichées dès leur enregistrement par la boutique.</p>}
                 </section>
