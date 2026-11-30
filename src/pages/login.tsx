@@ -118,7 +118,7 @@ export default function Login() {
     } catch (error) {
       const message = error instanceof Error ? error.message : ''
       const messages: Record<string, string> = {
-        'Invalid login credentials': 'Ces identifiants ne sont pas reconnus par ce projet. Si c’est votre première connexion sur SENEORA, créez un compte : les comptes de l’ancien projet ne sont pas transférés automatiquement. Sinon, vérifiez votre adresse e-mail et votre mot de passe.',
+        'Invalid login credentials': 'Adresse e-mail ou mot de passe incorrect. Vérifiez vos informations ou utilisez « Mot de passe oublié ? » pour réinitialiser votre mot de passe.',
         'Email not confirmed': 'Votre adresse e-mail n’est pas encore confirmée. Renvoyez le lien si nécessaire.',
         'Email already registered': 'Cette adresse e-mail est déjà utilisée.',
         'Password should be at least 6': 'Le mot de passe doit contenir au moins 6 caractères.',
