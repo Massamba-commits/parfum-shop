@@ -25,6 +25,7 @@ export default function Navbar() {
           <Link to="/" className="seneora-nav-link">Accueil</Link>
           <Link to="/products" className="seneora-nav-link">La boutique</Link>
           <Link to="/contact" className="seneora-nav-link">Contact</Link>
+          {user && <Link to="/mes-commandes" className="seneora-nav-link">Mes commandes</Link>}
           {isAdmin && <Link to="/admin" className="seneora-nav-link">Administration</Link>}
         </div>
         <div className="seneora-nav-actions">
@@ -36,7 +37,7 @@ export default function Navbar() {
           <button className="seneora-menu-toggle" onClick={() => setMenuOuvert(!menuOuvert)} aria-expanded={menuOuvert} aria-label={menuOuvert ? 'Fermer le menu' : 'Ouvrir le menu'}><span /><span /></button>
         </div>
       </nav>
-      {menuOuvert && <div className="seneora-mobile-menu"><Link to="/" onClick={fermerMenu}>Accueil</Link><Link to="/products" onClick={fermerMenu}>La boutique</Link><Link to="/contact" onClick={fermerMenu}>Contact</Link>{isAdmin && <Link to="/admin" onClick={fermerMenu}>Administration</Link>}{user && <span>Connecté{profile?.nom ? ` : ${profile.nom}` : ''}</span>}</div>}
+      {menuOuvert && <div className="seneora-mobile-menu"><Link to="/" onClick={fermerMenu}>Accueil</Link><Link to="/products" onClick={fermerMenu}>La boutique</Link><Link to="/contact" onClick={fermerMenu}>Contact</Link>{user && <Link to="/mes-commandes" onClick={fermerMenu}>Mes commandes</Link>}{isAdmin && <Link to="/admin" onClick={fermerMenu}>Administration</Link>}{user && <span>Connecté{profile?.nom ? ` : ${profile.nom}` : ''}</span>}</div>}
     </header>
   )
 }
