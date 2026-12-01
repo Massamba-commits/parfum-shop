@@ -146,6 +146,28 @@ export default function Admin() {
     }
   }
 
+  // À utiliser uniquement après confirmation du remboursement dans PayTech.
+  const marquerPaiementRembourse = async (commande: Commande) => {
+    if (commande.payment_status !== 'paid') return
+    const confirmation = window.confirm(`Confirmer que le remboursement de la commande #${commande.id} est terminé dans PayTech ?`)
+    if (!confirmation) return
+
+    setActionEnCours(`remboursement-${commande.id}`)
+    setErreurAction('')
+    try {
+      const { error } = await supabase
+        .from('commandes')
+        .update({ payment_status: 'refunded' })
+        .eq('id', commande.id)
+      if (error) setErreurAction('Le paiement n’a pas pu être marqué comme remboursé.')
+      else setCommandes(prev => prev.map(c => c.id === commande.id ? { ...c, payment_status: 'refunded' } : c))
+    } catch {
+      setErreurAction('Connexion indisponible. Le paiement n’a pas été modifié.')
+    } finally {
+      setActionEnCours(null)
+    }
+  }
+
   const marquerLu = async (id: number) => {
     setActionEnCours(`message-${id}`)
     setErreurAction('')
@@ -395,7 +417,7 @@ export default function Admin() {
                         <td className="px-4 py-3 font-bold text-gray-700">#{c.id}</td>
                         <td className="px-4 py-3 text-gray-500">{c.items?.length || 0} article(s)</td>
                         <td className="px-4 py-3 font-bold text-pink-600">{Number(c.total).toLocaleString('fr-FR')} FCFA</td>
-                        <td className="px-4 py-3">{c.payment_status === 'paid' ? 'Payé' : c.payment_status === 'pending' ? 'En attente' : c.payment_status === 'failed' ? 'Échoué' : c.payment_status === 'cancelled' ? 'Annulé' : 'À vérifier'}</td>
+                        <td className="px-4 py-3">{c.payment_status === 'paid' ? 'Payé' : c.payment_status === 'pending' ? 'En attente' : c.payment_status === 'failed' ? 'Échoué' : c.payment_status === 'cancelled' ? 'Annulé' : c.payment_status === 'refunded' ? 'Remboursé' : 'À vérifier'}</td>
                         <td className="px-4 py-3 text-gray-400">{new Date(c.date).toLocaleDateString('fr-FR')}</td>
                         <td className="px-4 py-3">
                           <span className={`${statutCouleur[c.statut] || 'seneora-status seneora-status-attente'}`}>
@@ -411,6 +433,16 @@ export default function Admin() {
                             <option>livrée</option>
                             <option>annulée</option>
                           </select>
+                          {c.payment_status === 'paid' && (
+                            <button
+                              type="button"
+                              disabled={actionEnCours === `remboursement-${c.id}`}
+                              onClick={() => void marquerPaiementRembourse(c)}
+                              className="mt-2 block rounded border border-amber-300 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-50 disabled:opacity-50"
+                            >
+                              {actionEnCours === `remboursement-${c.id}` ? 'Mise à jour…' : 'Marquer remboursée'}
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}

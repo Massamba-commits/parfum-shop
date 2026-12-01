@@ -40,6 +40,10 @@ export default function ProduitDetail() {
     return <main className="seneora-product-state"><p className="seneora-eyebrow">SÉLECTION SENEORA</p><h1>Cette fragrance est introuvable.</h1><Link className="seneora-button seneora-button-dark" to="/products">Retour à la boutique</Link></main>
   }
 
+  let libelleBoutonAjout = 'Ajouter au panier'
+  if (produit.stock <= 0) libelleBoutonAjout = 'Indisponible'
+  else if (ajoute) libelleBoutonAjout = 'Ajouté au panier ✓'
+
   return (
     <main className="seneora-page seneora-product-page">
       <nav className="seneora-product-breadcrumb" aria-label="Fil d’Ariane">
@@ -58,7 +62,7 @@ export default function ProduitDetail() {
             <span aria-hidden="true">●</span>{produit.stock > 0 ? 'Disponible à la commande' : 'Actuellement indisponible'}
           </p>
           <button className="seneora-button seneora-button-dark seneora-product-add" onClick={ajouter} disabled={produit.stock <= 0}>
-            {produit.stock <= 0 ? 'Indisponible' : ajoute ? 'Ajouté au panier ✓' : 'Ajouter au panier'}
+            {libelleBoutonAjout}
           </button>
           {ajoute && <p className="seneora-product-added" role="status">La fragrance a été ajoutée à votre panier.</p>}
           <button className="seneora-product-back" onClick={() => navigate('/panier')}>Voir mon panier <span aria-hidden="true">↗</span></button>
