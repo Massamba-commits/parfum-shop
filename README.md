@@ -1,54 +1,149 @@
-# Seneora Parfumerie
+# SENEORA — boutique de parfums
 
-Boutique en ligne développée avec React, TypeScript, Vite et Supabase.
+Application web de vente de parfums, en français et en FCFA. Le projet comprend un catalogue, un panier, la création de commandes, le paiement PayTech, le suivi client des livraisons, un espace d’administration et des notifications e-mail de livraison.
 
-## Configurer le projet Supabase
+> Le paiement a été intégré en mode test. Avant d’encaisser de vrais clients, activez le compte marchand PayTech, configurez les clés de production et effectuez une recette complète en production contrôlée.
 
-1. Dans le nouveau projet Supabase Seneora, ouvre **SQL Editor**.
-2. Copie et exécute le contenu de [`supabase/setup-seneora.sql`](supabase/setup-seneora.sql). Ce script crée les tables, les règles RLS, le profil utilisateur à l'inscription et la fonction sécurisée de création de commande.
-3. Exécute [`supabase/seed-produits.sql`](supabase/seed-produits.sql) pour importer les 20 articles déjà présents dans l'ancien catalogue local.
-4. Si tu as déjà créé ce projet, exécute [`supabase/migrations/202611260001_livraison_paiements.sql`](supabase/migrations/202611260001_livraison_paiements.sql) dans **SQL Editor** pour ajouter les livraisons, les paiements et la commande sécurisée. (Sur une installation neuve, exécute aussi cette migration après le script initial.)
-5. Exécute ensuite [`supabase/migrations/202611280001_paytech.sql`](supabase/migrations/202611280001_paytech.sql) pour configurer PayTech.
-6. Dans **Authentication > URL Configuration**, règle l'URL du site et autorise les redirections de confirmation, par exemple `http://localhost:5173/**` en développement et `https://ton-domaine/**` en production.
-7. Crée un compte depuis le site. Le rôle par défaut est `user`. Les commandes nécessitent un compte connecté. Pour promouvoir le compte administrateur, exécute depuis SQL Editor, en remplaçant l'adresse :
+## Fonctionnalités
 
-   ```sql
-   update public.utilisateurs
-   set role = 'admin'
-   where email = 'votre-email@example.com';
-   ```
+- Accueil de marque, catalogue avec recherche, catégories et tri. Les fiches produit présentent les données disponibles (photo, description, catégorie, prix et disponibilité); le panier est sauvegardé dans le navigateur.
+- Inscription, connexion, confirmation d’adresse e-mail et réinitialisation du mot de passe via Supabase Auth.
+- Commande réservée aux clients connectés. Les prix, frais et stocks sont recalculés côté base avant l’enregistrement.
+- Panier guidé en trois étapes (panier, livraison, paiement), avec calcul des frais, indication de livraison offerte, coordonnées du destinataire et nom du profil prérempli.
+- Estimation indicative avant paiement : Dakar généralement sous 24 h; hors Dakar environ 3 à 7 jours. Contact direct disponible par WhatsApp et e-mail.
+- Paiement hébergé PayTech et retour de paiement; la confirmation serveur repose sur l’IPN PayTech.
+- Si la confirmation PayTech tarde, la page de retour conseille de consulter ses commandes avant de tenter un nouveau paiement.
+- Espace `/mes-commandes` : le client connecté voit ses propres commandes, leur paiement, l’avancement de la livraison, l’estimation et les coordonnées du livreur renseignées.
+- Contact avec enregistrement du message; depuis une commande, le formulaire peut inclure sa référence.
+- Pages d’informations accessibles depuis le pied de page : livraison, retours/remboursements, conditions de vente et confidentialité.
+- Administration `/admin` : aperçu, commandes, livraisons et messages; filtres par recherche et statut, paiement et dates pour les commandes, recherche/statut pour les livraisons, recherche/lecture pour les messages; mise à jour de statut, transporteur, suivi, livreur et estimation.
+- Notification e-mail au client quand le statut de livraison change, envoyée par une fonction Supabase et l’API transactionnelle Brevo.
 
-Le script de configuration est destiné à un projet neuf. Si tu as déjà créé les tables ou des règles RLS dans ce projet, vérifie-les avant d'exécuter ce script. Le seed ignore les identifiants déjà présents et peut être relancé sans créer de doublons.
+## Technologies
 
-## Variables locales
+React 19, TypeScript, Vite, React Router, Tailwind CSS, Supabase (Auth, PostgreSQL, RLS et Edge Functions), PayTech et Brevo. Le déploiement web est prévu pour Vercel; `vercel.json` redirige les routes de l’application vers son point d’entrée SPA.
 
-Configure `.env` avec l'URL du projet et sa clé publishable (ou anon) :
+## Prérequis
+
+- Node.js compatible avec la version courante de Vite et npm.
+- Un projet Supabase.
+- Un compte PayTech pour activer les paiements (les essais sont possibles en mode test).
+- Un compte Brevo avec expéditeur vérifié si vous voulez envoyer les notifications de livraison.
+- Supabase CLI pour déployer les Edge Functions.
+
+## Installation locale
+
+```bash
+npm install
+```
+
+Créez un fichier `.env` à la racine :
 
 ```env
 VITE_SUPABASE_URL=https://<project-ref>.supabase.co
-VITE_SUPABASE_KEY=<publishable-key>
+VITE_SUPABASE_KEY=<publishable-ou-anon-key>
 ```
 
-N'ajoute jamais une clé `service_role` ou `sb_secret_*` à une variable `VITE_*`.
+La clé du navigateur doit être la clé publishable/anon. Ne mettez jamais `service_role`, `sb_secret_*`, une clé PayTech, une clé Brevo ou une clé SMTP dans une variable `VITE_*`. Ne commitez pas `.env`.
 
-## Paiements PayTech et livraisons
+Puis démarrez le serveur :
 
-Le paiement utilise PayTech en redirection. Le panier crée la commande sur le serveur, vérifie les prix et le stock, puis ouvre la page de paiement avec Orange Money et Wave. La notification IPN est authentifiée avant que la commande passe à « payée ». L'administration permet de changer l'état de livraison, le transporteur et le numéro de suivi. La livraison est gérée par la boutique; aucun transporteur externe n'est connecté pour le moment.
-
-Après avoir exécuté la migration [`supabase/migrations/202611280001_paytech.sql`](supabase/migrations/202611280001_paytech.sql), ajoute ces secrets dans **Supabase > Edge Functions > Secrets** sans les ajouter au dépôt :
-
-- `PAYTECH_API_KEY`
-- `PAYTECH_API_SECRET`
-- `PAYTECH_MODE` : `test` pour les essais, puis `prod` après activation de la production par PayTech
-- `SITE_URL` : URL publique du site (ex. `https://ton-domaine.com`)
-
-Déploie ensuite les fonctions `paytech-create-checkout` et `paytech-ipn` depuis `supabase/functions/`. La fonction IPN vérifie la signature PayTech et le montant côté serveur. Les clés Supabase de fonction sont fournies par Supabase.
-
-## Démarrer l'application
-
-```sh
-npm install
+```bash
 npm run dev
 ```
 
-Commandes disponibles : `npm run build`, `npm run lint`, `npm run preview`.
+Commandes disponibles : `npm run build` (vérification TypeScript et build Vite), `npm run lint` et `npm run preview`.
+
+## Préparer Supabase
+
+### Base de données
+
+Pour un projet neuf, ouvrez **SQL Editor** dans Supabase et exécutez dans cet ordre :
+
+1. `supabase/setup-seneora.sql` — schéma de base, utilisateurs, produits, commandes, messages et politiques de sécurité initiales.
+2. `supabase/migrations/202611260001_livraison_paiements.sql`.
+3. `supabase/migrations/202611280001_paytech.sql`.
+4. `supabase/migrations/202611300001_coordonnees_livreur.sql`.
+5. `supabase/migrations/202611300002_estimation_livraison.sql`.
+6. Facultatif : `supabase/seed-produits.sql` pour charger le catalogue de démonstration fourni.
+
+Si le projet contient déjà des tables ou des migrations appliquées, ne relancez pas aveuglément le script d’installation. Vérifiez l’état du schéma et appliquez uniquement les migrations manquantes, une fois chacune. Faites une sauvegarde avant toute modification de la base de production.
+
+### Authentification et rôle administrateur
+
+Dans **Authentication → URL Configuration**, définissez l’URL publique du site et autorisez les redirections nécessaires, notamment le site de production et `http://localhost:5173/**` pour le développement. Vérifiez que les URL de confirmation et de récupération de mot de passe pointent vers le domaine public une fois le site déployé.
+
+Créez d’abord votre compte depuis l’application. Pour accorder le rôle admin, un propriétaire du projet peut mettre à jour le profil dans SQL Editor en remplaçant l’adresse :
+
+```sql
+update public.utilisateurs
+set role = 'admin'
+where email = 'votre-email@example.com';
+```
+
+N’accordez ce rôle qu’à des comptes de confiance. Les données client doivent rester protégées par les politiques RLS; l’interface seule ne constitue pas une protection.
+
+## Secrets Supabase et Edge Functions
+
+Ajoutez les secrets dans **Supabase → Edge Functions → Secrets** (ou avec la CLI). Ne les stockez pas dans Git ni dans les variables publiques Vercel.
+
+| Secret | Usage |
+|---|---|
+| `PAYTECH_API_KEY` | Identifiant API PayTech correspondant à l’environnement choisi. |
+| `PAYTECH_API_SECRET` | Secret PayTech utilisé par les fonctions de paiement. |
+| `PAYTECH_MODE` | `test` pendant les essais; `prod` seulement après activation marchande et avec les clés de production. |
+| `SITE_URL` | URL HTTPS publique du site, utilisée pour les retours de paiement. |
+| `BREVO_API_KEY` | Clé API Brevo autorisée pour l’envoi d’e-mails transactionnels. |
+| `SENEORA_FROM_EMAIL` | Adresse expéditeur vérifiée dans Brevo. |
+| `SENEORA_FROM_NAME` | Nom affiché comme expéditeur; facultatif, valeur par défaut `SENEORA`. |
+
+La fonction de notification utilise l’API Brevo et `BREVO_API_KEY`, pas une clé SMTP. Le SMTP configuré dans Supabase Auth est un réglage distinct : il sert aux e-mails d’inscription et de réinitialisation de mot de passe.
+
+Connectez la CLI au projet, puis déployez les fonctions :
+
+```bash
+npx supabase login
+npx supabase link --project-ref <project-ref>
+npx supabase functions deploy paytech-create-checkout --project-ref <project-ref>
+npx supabase functions deploy paytech-ipn --project-ref <project-ref>
+npx supabase functions deploy seneora-notifier-livraison --project-ref <project-ref>
+```
+
+Ne désactivez pas la vérification JWT pour les fonctions qui requièrent une session utilisateur. L’IPN de PayTech est appelée par le prestataire et doit vérifier sa signature côté fonction.
+
+## Paiement et livraison
+
+Le panier indique les étapes **Panier → Livraison → Paiement sécurisé**. Le client connecté vérifie ses articles dans le récapitulatif, renseigne le destinataire et son adresse, voit les délais estimatifs (Dakar généralement sous 24 h; hors Dakar environ 3 à 7 jours), puis est redirigé vers PayTech pour choisir un moyen de paiement. Le navigateur demande une session de paiement à `paytech-create-checkout`; la commande et ses montants sont validés côté serveur. PayTech héberge ensuite l’étape de paiement. La fonction `paytech-ipn` traite la confirmation du prestataire, tandis que `/paiement/retour` affiche le résultat de retour au site. Si le résultat reste en attente, la page invite à consulter `/mes-commandes` avant de réessayer. Le retour navigateur seul ne prouve pas le paiement.
+
+En mode test, n’interprétez pas une transaction comme un encaissement réel et n’utilisez pas le mode test pour des ventes publiques. Les frais de livraison configurés dans le code sont de 2 500 FCFA, gratuits si le sous-total dépasse 50 000 FCFA; confirmez que cette règle correspond toujours à votre offre avant le lancement. L’administration met à jour la livraison, et le client consulte uniquement ses propres commandes après connexion.
+
+## Déploiement sur Vercel
+
+1. Importez le dépôt dans Vercel et laissez le **Root Directory** à la racine du dépôt (`./`).
+2. Configurez les variables `VITE_SUPABASE_URL` et `VITE_SUPABASE_KEY` pour les environnements voulus (Preview/Production).
+3. Build command : `npm run build`; output directory : `dist`; install command : `npm install` (ou la détection automatique équivalente).
+4. Déployez, puis ajoutez le domaine Vercel dans les URLs autorisées de Supabase Auth et mettez `SITE_URL` à jour dans les secrets Supabase.
+5. Vérifiez les retours PayTech et les liens Auth depuis le domaine HTTPS, y compris sur téléphone.
+
+Les secrets PayTech et Brevo sont des secrets Edge Functions Supabase, pas des variables frontend Vercel. Après toute modification d’une fonction Edge, redéployez la fonction concernée; après une modification du frontend, relancez un déploiement Vercel.
+
+## Dépannage rapide
+
+- **Connexion / confirmation e-mail** : contrôlez SMTP dans Supabase Auth, l’expéditeur, les URLs de redirection et les journaux Auth. Une URL `localhost` ne fonctionne pas depuis un autre appareil.
+- **E-mail livraison absent** : contrôlez les secrets de la fonction, l’adresse vérifiée et les journaux de `seneora-notifier-livraison`. Une erreur Brevo `403` indique généralement une clé sans permission d’envoi transactionnel.
+- **Paiement impossible** : vérifiez les secrets PayTech, le mode, `SITE_URL`, les journaux de `paytech-create-checkout` et la configuration du compte marchand. Le statut final provient de l’IPN.
+- **Page blanche ou accès refusé** : vérifiez les erreurs de navigateur, les journaux Supabase et les politiques RLS; le compte client ne doit lire que ses données.
+- **Changement de code invisible en ligne** : vérifiez la branche déployée, le succès du build et le commit réellement publié.
+
+## Arborescence utile
+
+```text
+src/pages/                 Pages du site et de l’administration
+src/context/               États partagés authentification et panier
+src/composants/            Composants d’interface
+src/supabase.ts            Initialisation du client Supabase
+supabase/setup-seneora.sql Schéma initial
+supabase/migrations/       Évolutions SQL ordonnées
+supabase/functions/        Fonctions paiement et e-mail livraison
+docs/                      Documentation du projet
+```

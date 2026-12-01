@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../supabase'
@@ -52,6 +52,15 @@ export default function Admin() {
   const [erreurAction, setErreurAction] = useState('')
   const [actionEnCours, setActionEnCours] = useState<string | null>(null)
   const [tentative, setTentative] = useState(0)
+  const [rechercheCommandes, setRechercheCommandes] = useState('')
+  const [statutCommandeFiltre, setStatutCommandeFiltre] = useState('tous')
+  const [paiementCommandeFiltre, setPaiementCommandeFiltre] = useState('tous')
+  const [dateCommandeDebut, setDateCommandeDebut] = useState('')
+  const [dateCommandeFin, setDateCommandeFin] = useState('')
+  const [rechercheLivraisons, setRechercheLivraisons] = useState('')
+  const [statutLivraisonFiltre, setStatutLivraisonFiltre] = useState('tous')
+  const [rechercheMessages, setRechercheMessages] = useState('')
+  const [lectureMessagesFiltre, setLectureMessagesFiltre] = useState('tous')
   // Les actualisations d'arrière-plan ne doivent pas remplacer le formulaire pendant la saisie.
   const premiereChargeTerminee = useRef(false)
   const userId = user?.id
@@ -198,6 +207,38 @@ export default function Admin() {
     }
   }
 
+  const commandesFiltrees = useMemo(() => {
+    const terme = rechercheCommandes.trim().toLocaleLowerCase('fr')
+    return commandes.filter((commande) => {
+      const date = new Date(commande.date).toISOString().slice(0, 10)
+      const correspondRecherche = !terme || String(commande.id).includes(terme) || commande.items?.some((item) => item.name.toLocaleLowerCase('fr').includes(terme))
+      const correspondStatut = statutCommandeFiltre === 'tous' || commande.statut === statutCommandeFiltre
+      const correspondPaiement = paiementCommandeFiltre === 'tous' || (commande.payment_status || 'untracked') === paiementCommandeFiltre
+      return correspondRecherche && correspondStatut && correspondPaiement && (!dateCommandeDebut || date >= dateCommandeDebut) && (!dateCommandeFin || date <= dateCommandeFin)
+    })
+  }, [commandes, rechercheCommandes, statutCommandeFiltre, paiementCommandeFiltre, dateCommandeDebut, dateCommandeFin])
+
+  const livraisonsFiltrees = useMemo(() => {
+    const terme = rechercheLivraisons.trim().toLocaleLowerCase('fr')
+    return livraisons.filter((livraison) => {
+      const correspondRecherche = !terme || [livraison.commande_id, livraison.nom_destinataire, livraison.telephone, livraison.commune, livraison.region, livraison.adresse, livraison.instructions, livraison.transporteur, livraison.numero_suivi, livraison.livreur_nom, livraison.livreur_telephone].some((valeur) => String(valeur || '').toLocaleLowerCase('fr').includes(terme))
+      return correspondRecherche && (statutLivraisonFiltre === 'tous' || livraison.statut === statutLivraisonFiltre)
+    })
+  }, [livraisons, rechercheLivraisons, statutLivraisonFiltre])
+
+  const messagesFiltres = useMemo(() => {
+    const terme = rechercheMessages.trim().toLocaleLowerCase('fr')
+    return messages.filter((message) => {
+      const correspondRecherche = !terme || [message.nom, message.email, message.sujet, message.message].some((valeur) => valeur.toLocaleLowerCase('fr').includes(terme))
+      const correspondLecture = lectureMessagesFiltre === 'tous' || (lectureMessagesFiltre === 'non-lus' ? !message.lu : message.lu)
+      return correspondRecherche && correspondLecture
+    })
+  }, [messages, rechercheMessages, lectureMessagesFiltre])
+
+  const effacerFiltresCommandes = () => { setRechercheCommandes(''); setStatutCommandeFiltre('tous'); setPaiementCommandeFiltre('tous'); setDateCommandeDebut(''); setDateCommandeFin('') }
+  const effacerFiltresLivraisons = () => { setRechercheLivraisons(''); setStatutLivraisonFiltre('tous') }
+  const effacerFiltresMessages = () => { setRechercheMessages(''); setLectureMessagesFiltre('tous') }
+
   const totalRevenu = commandes.reduce((acc, c) => acc + (c.payment_status === 'paid' || (!c.payment_status && !['en attente', 'annulée'].includes(c.statut)) ? Number(c.total || 0) : 0), 0)
   const messagesNonLus = messages.filter(m => !m.lu).length
   const commandesEnAttente = commandes.filter(c => c.statut === 'en attente').length
@@ -329,6 +370,16 @@ export default function Admin() {
 
             {/* ───── COMMANDES ───── */}
             {onglet === 'commandes' && (
+              <>
+              <section className="seneora-admin-filters" aria-label="Filtres des commandes">
+                <label className="seneora-admin-filter-search">Rechercher<input type="search" value={rechercheCommandes} onChange={(event) => setRechercheCommandes(event.target.value)} placeholder="N° commande ou produit" /></label>
+                <label>Statut de commande<select value={statutCommandeFiltre} onChange={(event) => setStatutCommandeFiltre(event.target.value)}><option value="tous">Tous les statuts</option>{['en attente', 'confirmée', 'expédiée', 'livrée', 'annulée'].map((statut) => <option key={statut} value={statut}>{statut}</option>)}</select></label>
+                <label>Paiement<select value={paiementCommandeFiltre} onChange={(event) => setPaiementCommandeFiltre(event.target.value)}><option value="tous">Tous les paiements</option><option value="paid">Payé</option><option value="pending">En attente</option><option value="failed">Échoué</option><option value="cancelled">Annulé</option><option value="refunded">Remboursé</option><option value="untracked">À vérifier</option></select></label>
+                <label>Du<input type="date" value={dateCommandeDebut} onChange={(event) => setDateCommandeDebut(event.target.value)} /></label>
+                <label>Au<input type="date" value={dateCommandeFin} onChange={(event) => setDateCommandeFin(event.target.value)} /></label>
+                <button type="button" className="seneora-admin-filter-reset" onClick={effacerFiltresCommandes}>Effacer</button>
+              </section>
+              <p className="seneora-admin-filter-count" aria-live="polite">{commandesFiltrees.length} commande{commandesFiltrees.length > 1 ? 's' : ''} sur {commandes.length}</p>
               <div className="seneora-admin-table-wrap">
                 <table>
                   <thead className="bg-gray-50 border-b border-gray-100">
@@ -339,7 +390,7 @@ export default function Admin() {
                     </tr>
                   </thead>
                   <tbody>
-                    {commandes.map((c) => (
+                    {commandesFiltrees.map((c) => (
                       <tr key={c.id} className="border-b border-gray-50 hover:bg-gray-50 transition">
                         <td className="px-4 py-3 font-bold text-gray-700">#{c.id}</td>
                         <td className="px-4 py-3 text-gray-500">{c.items?.length || 0} article(s)</td>
@@ -365,18 +416,26 @@ export default function Admin() {
                     ))}
                   </tbody>
                 </table>
-                {commandes.length === 0 && (
+                {commandesFiltrees.length === 0 && (
                   <div className="text-center py-16 text-gray-400">
-                    <div className="text-5xl mb-3">🛒</div>
-                    <p>Aucune commande pour l'instant.</p>
+                    <div className="text-5xl mb-3">⌕</div>
+                    <p>{commandes.length === 0 ? "Aucune commande pour l'instant." : 'Aucune commande ne correspond à ces filtres.'}</p>
                   </div>
                 )}
               </div>
+              </>
             )}
 
             {onglet === 'livraisons' && (
+              <>
+              <section className="seneora-admin-filters seneora-admin-filters-delivery" aria-label="Filtres des livraisons">
+                <label className="seneora-admin-filter-search">Rechercher<input type="search" value={rechercheLivraisons} onChange={(event) => setRechercheLivraisons(event.target.value)} placeholder="Commande, client, téléphone, suivi…" /></label>
+                <label>Statut de livraison<select value={statutLivraisonFiltre} onChange={(event) => setStatutLivraisonFiltre(event.target.value)}><option value="tous">Tous les statuts</option>{['à préparer', 'prête', 'prise en charge', 'en cours', 'livrée', 'échec', 'retournée'].map((statut) => <option key={statut} value={statut}>{statut}</option>)}</select></label>
+                <button type="button" className="seneora-admin-filter-reset" onClick={effacerFiltresLivraisons}>Effacer</button>
+              </section>
+              <p className="seneora-admin-filter-count" aria-live="polite">{livraisonsFiltrees.length} livraison{livraisonsFiltrees.length > 1 ? 's' : ''} sur {livraisons.length}</p>
               <div className="seneora-admin-deliveries">
-                {livraisons.map((l) => (
+                {livraisonsFiltrees.map((l) => (
                   <article className="seneora-admin-delivery" key={l.id}>
                     <div className="seneora-admin-delivery-heading"><div><p className="seneora-eyebrow">COMMANDE #{l.commande_id}</p><h2>{l.nom_destinataire}</h2><p>{l.telephone} · {l.commune}, {l.region}</p></div><select aria-label={`État de livraison commande ${l.commande_id}`} value={l.statut} disabled={actionEnCours === `livraison-${l.id}`} onChange={(e) => void modifierLivraison(l.id, { statut: e.target.value })}>{['à préparer', 'prête', 'prise en charge', 'en cours', 'livrée', 'échec', 'retournée'].map(s => <option key={s}>{s}</option>)}</select></div>
                     <p className="seneora-admin-delivery-address">{l.adresse}{l.instructions ? ` · Note : ${l.instructions}` : ''}</p>
@@ -384,14 +443,22 @@ export default function Admin() {
                     <div className="seneora-admin-delivery-fields"><label>Transporteur<input defaultValue={l.transporteur} placeholder="Ex. coursier SENEORA" onBlur={(e) => { if (e.target.value !== l.transporteur) void modifierLivraison(l.id, { transporteur: e.target.value }) }} /></label><label>Numéro de suivi<input defaultValue={l.numero_suivi} placeholder="Référence de livraison" onBlur={(e) => { if (e.target.value !== l.numero_suivi) void modifierLivraison(l.id, { numero_suivi: e.target.value }) }} /></label><label>Nom du livreur<input defaultValue={l.livreur_nom} placeholder="Nom du livreur" onBlur={(e) => { if (e.target.value !== l.livreur_nom) void modifierLivraison(l.id, { livreur_nom: e.target.value }) }} /></label><label>Téléphone du livreur<input type="tel" defaultValue={l.livreur_telephone} placeholder="Ex. +221 77 000 00 00" onBlur={(e) => { if (e.target.value !== l.livreur_telephone) void modifierLivraison(l.id, { livreur_telephone: e.target.value }) }} /></label><label>Date estimée de livraison<input type="date" defaultValue={l.date_livraison_estimee || ''} onBlur={(e) => { const date = e.target.value || null; if (date !== l.date_livraison_estimee) void modifierLivraison(l.id, { date_livraison_estimee: date }) }} /></label></div>
                   </article>
                 ))}
-                {!livraisons.length && <p className="seneora-admin-empty">Aucune livraison enregistrée.</p>}
+                {!livraisonsFiltrees.length && <p className="seneora-admin-empty">{livraisons.length ? 'Aucune livraison ne correspond à ces filtres.' : 'Aucune livraison enregistrée.'}</p>}
               </div>
+              </>
             )}
 
             {/* ───── MESSAGES ───── */}
             {onglet === 'messages' && (
+              <>
+              <section className="seneora-admin-filters seneora-admin-filters-messages" aria-label="Filtres des messages">
+                <label className="seneora-admin-filter-search">Rechercher<input type="search" value={rechercheMessages} onChange={(event) => setRechercheMessages(event.target.value)} placeholder="Nom, e-mail, sujet ou message" /></label>
+                <label>Lecture<select value={lectureMessagesFiltre} onChange={(event) => setLectureMessagesFiltre(event.target.value)}><option value="tous">Tous les messages</option><option value="non-lus">Non lus</option><option value="lus">Déjà lus</option></select></label>
+                <button type="button" className="seneora-admin-filter-reset" onClick={effacerFiltresMessages}>Effacer</button>
+              </section>
+              <p className="seneora-admin-filter-count" aria-live="polite">{messagesFiltres.length} message{messagesFiltres.length > 1 ? 's' : ''} sur {messages.length}</p>
               <div className="seneora-admin-message-list">
-                {messages.map((m) => (
+                {messagesFiltres.map((m) => (
                   <article key={m.id} className={`seneora-admin-message ${m.lu ? '' : 'is-unread'}`}>
                     <div className="flex items-start justify-between">
                       <div>
@@ -412,13 +479,14 @@ export default function Admin() {
                     )}
                   </article>
                 ))}
-                {messages.length === 0 && (
+                {messagesFiltres.length === 0 && (
                   <div className="text-center py-16 text-gray-400">
-                    <div className="text-5xl mb-3">📧</div>
-                    <p>Aucun message pour l'instant.</p>
+                    <div className="text-5xl mb-3">⌕</div>
+                    <p>{messages.length ? 'Aucun message ne correspond à ces filtres.' : "Aucun message pour l'instant."}</p>
                   </div>
                 )}
               </div>
+              </>
             )}
           </>
         )}

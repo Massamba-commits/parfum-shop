@@ -1,422 +1,272 @@
-# Cahier des charges — SENEORA Parfumerie
+# Cahier des charges — SENEORA
 
-## Document de cadrage fonctionnel et technique
+## Boutique en ligne de parfums
 
-**Version :** 1.0  
-**Date :** 26 novembre 2026  
-**État :** inventaire du projet et recommandations  
-**Périmètre examiné :** application React, services Supabase, schéma SQL et configuration disponible dans le dépôt.
+**Version :** 2.1
+**Date :** 1 décembre 2026
+**Statut :** état du projet et feuille de route
+**Périmètre :** application présente dans le dépôt, schéma SQL, migrations et fonctions Supabase.
 
-> Ce document décrit le fonctionnement observé dans le code au 26 novembre 2026. Les règles commerciales non confirmées sont signalées comme des décisions à valider. Les recommandations sont des évolutions proposées, pas des fonctionnalités déjà livrées.
+> Ce document sépare les fonctions repérées dans le code des propositions à réaliser. Une fonction intégrée n’est pas nécessairement validée en production : les paiements PayTech ont notamment besoin d’une activation marchand et d’une recette avec les clés de production.
 
-## Sommaire
+## 1. Résumé du projet
 
-1. Présentation du projet
-2. Objectifs et périmètre
-3. Utilisateurs et rôles
-4. Fonctionnalités présentes
-5. Règles métier actuellement codées
-6. Architecture et données
-7. Fonctionnalités à ajouter et priorités
-8. Fonctionnalités non nécessaires à court terme
-9. Exigences de qualité
-10. Sécurité, données personnelles et conformité
-11. Risques et décisions à prendre
-12. Feuille de route recommandée
-13. Critères de recette
+SENEORA est une boutique web de parfums en français, avec prix en FCFA. Le parcours actuel va de la découverte du catalogue à la création d’une commande, au paiement hébergé par PayTech et au suivi de la livraison par le client connecté. L’équipe gère les commandes, les livraisons et les messages depuis un écran d’administration.
 
-## 1. Présentation du projet
+Le frontend est une application React/TypeScript. Supabase fournit l’authentification, PostgreSQL, les règles d’accès aux données et les fonctions Edge. PayTech prend en charge le parcours de paiement; Brevo envoie les notifications e-mail de livraison.
 
-SENEORA est une boutique en ligne de parfums. Le site permet de découvrir un catalogue, de filtrer les produits, de gérer un panier local, de demander l’enregistrement d’une commande et de contacter la boutique. Les comptes utilisateurs et les données métier sont gérés avec Supabase.
+### Objectifs
 
-Le produit est actuellement un **site de catalogue et de prise de commande**. Le paiement en ligne, le suivi client des commandes, la livraison connectée à un transporteur et la gestion des produits dans l’interface d’administration ne sont pas présents dans le code examiné.
+- Présenter les produits et faciliter leur découverte sur ordinateur et mobile.
+- Permettre au client de constituer un panier, de payer et de suivre sa commande.
+- Donner à l’équipe un espace pour traiter les commandes et renseigner la livraison.
+- Protéger les informations de compte, commandes et messages par authentification et RLS.
+- Préparer une mise en production documentée, maintenable et contrôlable.
 
-### 1.1 Informations générales
+## 2. Utilisateurs et rôles
 
-| Élément | État observé |
+| Acteur | Fonctions |
 |---|---|
-| Marque | SENEORA Parfumerie |
-| Domaine | Vente de parfums en ligne |
-| Devise affichée | FCFA |
-| Langue actuelle | Français |
-| Interface | Site web responsive React |
-| Frontend | React, TypeScript, Vite, React Router |
-| Backend et base | Supabase Auth, PostgreSQL, Data API, fonctions SQL et règles RLS |
-| Paiement en ligne | Non intégré |
-| Envoi des e-mails Auth | Dépend de la configuration SMTP Supabase/Brevo et reste à valider en conditions réelles |
+| Visiteur | Consulter l’accueil et le catalogue, rechercher/filtrer les produits, remplir le panier et contacter SENEORA. |
+| Client connecté | Gérer son authentification, créer une commande, payer via PayTech et consulter le statut, le suivi et les renseignements de livraison de ses propres commandes. |
+| Administrateur | Consulter le tableau de bord, traiter les commandes, mettre à jour les informations et statuts de livraison, consulter les messages et les marquer comme lus. |
+| Propriétaire / équipe technique | Administrer Supabase, les secrets, les rôles, les produits, le domaine, les fonctions Edge et les déploiements. |
 
-## 2. Objectifs et périmètre
+Le rôle utilisateur par défaut est `user`; l’accès admin est réservé au rôle `admin`. La création ou promotion des administrateurs est une opération technique, pas un parcours public.
 
-### 2.1 Objectifs
+## 3. Fonctionnalités présentes dans le dépôt
 
-- Présenter clairement les parfums et les univers Femme, Homme et Mixte.
-- Permettre aux visiteurs de rechercher et de comparer les produits.
-- Permettre de composer un panier et d’envoyer une demande de commande.
-- Permettre la création et la connexion d’un compte, avec confirmation d’adresse e-mail.
-- Donner à l’administrateur une vue des commandes et des messages clients.
-- Protéger les données grâce aux permissions de la base et aux politiques RLS.
+### 3.1 Pages et navigation
 
-### 2.2 Inclus dans le projet actuel
-
-- Accueil, catalogue, panier, contact, connexion/inscription, réinitialisation de mot de passe et tableau de bord d’administration.
-- Catalogue lu depuis Supabase, avec un jeu initial de 20 produits préparé dans le dépôt.
-- Enregistrement d’une demande de commande côté Supabase après connexion.
-- Mise à jour manuelle du statut d’une commande par l’administration.
-- Stockage des messages du formulaire de contact dans Supabase.
-
-### 2.3 Hors périmètre actuel
-
-- Paiement par carte ou portefeuille mobile.
-- Compte client avec historique et suivi de commande.
-- Adresse de livraison, créneau, choix d’un transporteur ou calcul géographique des frais.
-- Gestion complète des produits et du stock depuis l’interface Admin.
-- Notifications e-mail transactionnelles propres à SENEORA, au-delà des flux gérés par Supabase Auth.
-- Application mobile native.
-
-## 3. Utilisateurs et rôles
-
-| Rôle | Accès et responsabilités |
+| URL | Description actuelle |
 |---|---|
-| Visiteur | Parcourt l’accueil et la boutique, recherche un produit, remplit le panier et envoie un message. Il doit se connecter pour enregistrer une commande. |
-| Client connecté | Utilise les fonctions du visiteur et peut envoyer une demande de commande enregistrée à son identifiant Supabase. Un espace personnel de suivi n’est pas encore fourni. |
-| Administrateur | Accède au tableau de bord, consulte les commandes et les messages, change le statut des commandes et marque les messages comme lus. |
-| Équipe technique / propriétaire du projet | Configure Supabase, les redirections Auth, les comptes, le rôle administrateur, SMTP, le déploiement et les données produits. |
+| `/` | Accueil de marque, appels à l’action, catégories et produits mis en avant. |
+| `/products` | Catalogue, recherche, filtre de catégorie, tri et ajout au panier. |
+| `/products/:id` | Fiche produit avec image, description, catégorie, prix, disponibilité et ajout au panier. |
+| `/panier` | Articles, quantités, sous-total, frais de livraison et démarrage du parcours commande/paiement. |
+| `/informations/livraison` | Frais, délais indicatifs, suivi client et contacts. |
+| `/informations/retours` | Procédure de demande de retour et informations de remboursement. |
+| `/informations/conditions` | Résumé des règles de commande, paiement et service après-vente. |
+| `/informations/confidentialite` | Données utilisées, finalités, prestataires et moyens de contact. |
+| `/contact` | Formulaire de contact enregistré dans Supabase; peut préremplir la référence d’une commande. |
+| `/login` | Inscription/connexion e-mail et mot de passe, confirmation et renvoi de confirmation selon configuration Auth. |
+| `/reset-password` | Demande de récupération et enregistrement d’un nouveau mot de passe via Supabase Auth. |
+| `/mes-commandes` | Espace client authentifié, commandes personnelles, statuts de paiement/livraison, historique d’avancement et détails de livraison. |
+| `/paiement/retour` | Retour navigateur après l’étape PayTech. Le statut final est validé par notification serveur. |
+| `/admin` | Tableau de bord et gestion opérationnelle des commandes, livraisons et messages. |
 
-Le rôle `user` est attribué par défaut. La promotion en `admin` est actuellement faite via une requête SQL par une personne ayant accès au SQL Editor Supabase. Il n’existe pas d’écran pour gérer les rôles.
+Une page 404 explicite n’est pas identifiée dans le routage actuel. Les fiches produit sont présentes sur `/products/:id`.
 
-## 4. Fonctionnalités présentes
+### 3.2 Accueil et catalogue
 
-### 4.1 État général par page
+- Mise en avant de la marque, des univers/catégories et des produits sélectionnés.
+- Chargement du catalogue depuis Supabase, avec états de chargement, erreur/réessai et absence de résultats.
+- Recherche textuelle sur les informations de produit et catégories Femme, Homme, Mixte (plus « Tous »).
+- Le filtre de catégorie peut être conservé dans l’URL; le client peut trier les produits par prix.
+- Chaque produit possède une fiche avec les informations réellement présentes en base : image, nom, catégorie, description, prix et disponibilité. Aucune note olfactive ou contenance n’est inventée si ces données ne sont pas renseignées.
+- Les cartes et les produits mis en avant ouvrent leur fiche. L’ajout au panier est désactivé si le produit est indiqué en rupture.
+- Les produits sont alimentés par la base et/ou le script de données initiales. Une interface complète de gestion de catalogue n’est pas prévue dans le dashboard actuel.
 
-| Page ou fonction | État | Description |
+### 3.3 Panier, commande et règles de prix
+
+- Le panier est conservé dans le stockage local du navigateur sous la clé SENEORA.
+- Le client peut modifier les quantités, supprimer des articles et voir le résumé.
+- Le panier présente les étapes panier → livraison → paiement, précise que les coordonnées saisies sont celles du destinataire et explique la redirection vers PayTech.
+- Le nom du profil connecté est proposé par défaut comme destinataire; il reste modifiable.
+- Les champs obligatoires de livraison sont contrôlés avant de préparer le paiement. Le formulaire indique téléphone, région, commune/ville et adresse détaillée; les instructions au livreur restent facultatives.
+- Le panier annonce le montant restant avant la livraison offerte; lorsque le seuil est dépassé, il indique que la livraison est offerte.
+- Une estimation est affichée avant paiement : Dakar généralement sous 24 h; hors Dakar environ 3 à 7 jours après confirmation. Cette fourchette reste indicative et l’estimation exacte est confirmée par SENEORA.
+- Le récapitulatif reprend les produits, quantités, sous-total, frais et total. Les erreurs des champs de livraison s’affichent près du champ à corriger.
+- Le panier comporte un accès direct à l’assistance WhatsApp.
+- Frais codés actuellement : 2 500 FCFA; gratuité si le sous-total est strictement supérieur à 50 000 FCFA. Cette règle commerciale doit être confirmée avant publication.
+- Une session client est nécessaire pour finaliser le parcours.
+- La base revalide les produits, prix et stocks côté serveur; le navigateur n’est pas la source de vérité des montants.
+- La création de commande est effectuée par une fonction SQL transactionnelle. Le traitement du stock et de la commande est centralisé dans la base.
+- L’interface affiche un état explicite lorsque la commande attend encore le paiement; une commande en attente n’est pas présentée comme encaissée.
+
+### 3.4 Paiement PayTech
+
+- La fonction Edge `paytech-create-checkout` prépare le paiement pour une commande authentifiée et retourne un parcours hébergé par PayTech.
+- Le client choisit sur la page PayTech un moyen disponible selon le compte et l’environnement, notamment les options de paiement mobile prises en charge.
+- Le retour navigateur arrive sur `/paiement/retour`; il informe l’expérience client mais ne prouve pas à lui seul le règlement.
+- La page de retour interroge le statut du paiement pendant une durée limitée. Si PayTech n’a pas encore confirmé, elle indique que la commande peut être en attente et invite le client à consulter ses commandes avant de relancer un paiement.
+- Après confirmation, le bouton principal ouvre le suivi de commande. Un lien de contact commande et WhatsApp est proposé en cas de difficulté.
+- La fonction `paytech-ipn` reçoit la notification du prestataire et vérifie son authenticité avant de mettre à jour le paiement/la commande.
+- Les états et opérations de paiement sont stockés dans les tables prévues par les migrations SQL.
+- Les secrets requis incluent les clés PayTech, `PAYTECH_MODE` et `SITE_URL`.
+
+**Limite de lancement :** l’intégration du code ne signifie pas que le compte est activé pour les encaissements réels. Le compte marchand, les URLs de redirection et IPN, les clés `prod`, le rapprochement financier, les annulations et remboursements doivent être validés avec PayTech avant les ventes publiques. Le mode test ne doit pas servir à encaisser des clients.
+
+### 3.5 Suivi et livraison
+
+- `/mes-commandes` est réservé aux clients connectés; les politiques de base doivent limiter chaque client à ses commandes.
+- Le client voit la référence, le paiement, le statut de livraison, l’historique/statut disponible, l’estimation si elle a été renseignée, le transporteur, le numéro de suivi et les coordonnées du livreur saisies par l’admin.
+- Depuis le contexte de commande, le client peut contacter SENEORA à propos de cette commande; la référence est préremplie.
+- Le dashboard admin permet de renseigner/mettre à jour le transporteur, le numéro de suivi, le nom et le téléphone du livreur, ainsi qu’une date estimée.
+- Une Edge Function `seneora-notifier-livraison` vérifie la session et les droits d’administration, puis envoie une notification Brevo au client lorsque le statut de livraison change.
+- La mise à jour de l’estimation seule n’est pas garantie d’envoyer un e-mail; cela doit être décidé et implémenté si nécessaire.
+- Aucun transporteur n’est identifié comme intégré par API. La gestion observée est opérée par l’équipe SENEORA.
+
+### 3.6 Contact et administration
+
+- Le formulaire Contact enregistre les messages dans Supabase. Depuis une commande, il peut être prérempli avec une référence.
+- La page Contact, le panier, le pied de page et les pages d’information proposent un accès WhatsApp et un e-mail de contact.
+- Les pages `/informations/livraison`, `/informations/retours`, `/informations/conditions` et `/informations/confidentialite` décrivent les informations pratiques. L’identité légale complète et l’adresse postale du vendeur restent à compléter avant le lancement public.
+- L’admin comprend les vues de synthèse, commandes/livraisons et messages; l’administrateur peut traiter les statuts et marquer les messages comme lus.
+- Les commandes se filtrent par recherche (ID/produit), statut, état du paiement et période. Les livraisons se filtrent par recherche (commande, client, adresse, livreur ou numéro de suivi) et statut. Les messages se filtrent par recherche et état lu/non lu.
+- Le rafraîchissement du dashboard et les mises à jour de messages sont pris en charge dans l’interface.
+- L’interface n’est pas encore un outil complet de gestion du catalogue, des promotions, des remboursements ou des rôles.
+
+### 3.7 Authentification et e-mails
+
+- Authentification Supabase par e-mail et mot de passe, création de compte, confirmation, renvoi de confirmation et récupération de mot de passe selon les réglages Auth.
+- Les messages d’erreur de connexion sont présentés dans la langue de l’interface.
+- Les mails Auth (confirmation/récupération) dépendent de la configuration SMTP et des URLs Auth Supabase.
+- Les notifications de livraison utilisent séparément l’API transactionnelle Brevo et `BREVO_API_KEY`; ce n’est pas la même configuration que le SMTP de Supabase Auth.
+
+## 4. Architecture et données
+
+### 4.1 Composants
+
+| Couche | Rôle |
+|---|---|
+| React, TypeScript, Vite | Interface client et routes SPA. |
+| Contextes Auth et Panier | État d’authentification et panier partagé. |
+| Supabase Auth | Inscription, session, confirmation et récupération de compte. |
+| PostgreSQL, Data API, RLS | Produits, profils, commandes, paiements, livraisons et messages; contrôle d’accès aux données. |
+| Fonctions SQL | Application des règles sensibles et création transactionnelle de commande. |
+| Edge Functions | Création de paiement, réception IPN et notification e-mail de livraison. |
+| PayTech / Brevo | Prestataires de paiement et d’envoi transactionnel. |
+
+### 4.2 Objets de données identifiés
+
+Le dépôt définit les objets autour des produits, utilisateurs/profils, commandes, lignes de commande ou contenu de commande, paiements, livraisons et messages. Les noms exacts et contraintes doivent être vérifiés dans le schéma SQL avant toute évolution. Les migrations suivent les évolutions livraison/paiement, PayTech, coordonnées du livreur et estimation de livraison.
+
+Les règles RLS sont une frontière de sécurité essentielle : le client ne doit consulter que son profil et ses commandes; l’admin doit être contrôlé par le rôle; les IPN et actions privilégiées doivent être validées dans les fonctions serveur. Ne jamais placer la clé `service_role` dans le navigateur.
+
+### 4.3 Environnements et déploiement
+
+- Développement local : Vite, `.env` contenant uniquement les valeurs publiques Supabase nécessaires au navigateur.
+- Base et fonctions : projet Supabase, migrations SQL ordonnées, secrets Edge Functions.
+- Hébergement web : Vercel, build `npm run build`, sortie `dist`, réécriture SPA configurée.
+- Production : domaine HTTPS, URLs Auth autorisées, `SITE_URL` alignée sur le domaine, secrets de production distincts du test.
+
+## 5. Règles métier à confirmer
+
+| Règle | Valeur actuellement codée ou comportement | Confirmation attendue |
 |---|---|---|
-| Accueil `/` | Présente | Présentation de marque, mise en avant de produits, accès aux catégories et appels à l’action. |
-| Boutique `/products` | Présente | Liste issue de Supabase, recherche textuelle, filtre par catégorie et tri par prix. |
-| Panier `/panier` | Présente | Panier conservé dans le navigateur, quantités, retrait, résumé et demande de commande. |
-| Contact `/contact` | Présente | Formulaire et insertion du message dans Supabase. |
-| Connexion et inscription `/login` | Présente | Connexion e-mail/mot de passe, création de compte, confirmation e-mail et renvoi du lien. |
-| Réinitialisation `/reset-password` | Présente dans le code | Demande de lien de réinitialisation et formulaire pour enregistrer un nouveau mot de passe. Le fonctionnement dépend de SMTP et des URLs de redirection Supabase. |
-| Administration `/admin` | Présente | Vue générale, commandes, messages, changement de statut, marquage comme lu, rafraîchissement périodique et écoute des changements de messages. |
-| Page 404 | Absente | Aucune route explicite ne présente une page « introuvable ». |
-| Détail produit | Absent | Les cartes renvoient vers la boutique; il n’y a pas de fiche détaillée par produit. |
-
-### 4.2 Accueil
-
-- Affiche le positionnement de marque et un visuel principal.
-- Présente trois univers : Femme, Homme et Mixte. Un clic ouvre la boutique avec le filtre correspondant.
-- Affiche jusqu’à quatre produits en vedette depuis le catalogue Supabase.
-- Permet d’ajouter un produit au panier.
-- Fournit des liens vers la boutique et le formulaire de contact.
-- Affiche un état de chargement, une erreur avec action de réessai, ou un état vide pour la sélection.
-
-### 4.3 Boutique et catalogue
-
-- Charge les produits depuis la table `produits`.
-- Permet une recherche sur le nom et la description.
-- Filtre le catalogue par Tous, Femme, Homme ou Mixte; la catégorie sélectionnée est portée dans l’URL.
-- Trie par pertinence (ordre du catalogue), prix croissant ou prix décroissant.
-- Affiche le nom, la catégorie, la description, le prix, l’image et un bouton d’ajout au panier.
-- Affiche les états chargement, erreur avec réessai, catalogue vide et aucun résultat.
-- Les produits sont gérés actuellement par la base/SQL; aucun écran d’administration produit n’est présent.
-
-### 4.4 Panier et commande
-
-- Le panier est stocké dans `localStorage` sous `seneora_panier`. Une migration depuis l’ancienne clé `amko_panier` est prévue dans le code.
-- Le visiteur peut augmenter/diminuer les quantités, retirer un produit, vider le panier et revenir à la boutique.
-- Le sous-total est calculé dans l’interface. Les frais affichés sont de 2 500 FCFA, offerts si le sous-total dépasse 50 000 FCFA.
-- La commande nécessite une session utilisateur. Le visiteur est envoyé vers la connexion puis revient au panier.
-- La fonction SQL relit les prix et les stocks côté serveur, verrouille les lignes de produit pendant le traitement, calcule le total, réduit les stocks et enregistre la commande de manière atomique.
-- Le panier est vidé après succès; un écran remercie le client et précise que l’équipe le contactera pour confirmer les détails.
-- Aucun paiement n’est collecté et aucun e-mail de confirmation de commande n’est envoyé par le code actuel.
-
-### 4.5 Contact
-
-- Champs : nom, adresse e-mail, sujet facultatif et message.
-- Les champs obligatoires sont vérifiés côté interface; la base applique aussi des contraintes de longueur et de format d’e-mail.
-- Le message est stocké dans `messages`, avec `lu = false`.
-- Un accusé de succès est affiché dans la page.
-- Aucun envoi automatique vers une boîte de réception ou notification d’administration n’est actuellement lié à cette insertion.
-
-### 4.6 Comptes et authentification
-
-- Création de compte avec nom, e-mail, mot de passe et confirmation du mot de passe.
-- Vérification côté interface de la longueur minimale de six caractères et de la correspondance des deux mots de passe.
-- Enregistrement du nom dans les métadonnées Auth; un déclencheur SQL crée le profil dans `utilisateurs` avec le rôle `user`.
-- Connexion par e-mail et mot de passe; l’application lit ensuite le profil et son rôle.
-- Demande de renvoi d’e-mail de confirmation après certaines erreurs d’inscription/connexion.
-- Réinitialisation du mot de passe avec `resetPasswordForEmail` et `updateUser`.
-- La confirmation et la réinitialisation dépendent des paramètres SMTP, des modèles d’e-mail Supabase et de la liste de redirections autorisées.
-- Les liens générés depuis un serveur de développement local (`localhost`) ne sont pas accessibles depuis un téléphone. Une URL publique est requise pour les essais sur téléphone.
-
-### 4.7 Tableau de bord Admin
-
-- Accès affiché uniquement pour un utilisateur dont le profil possède le rôle `admin`; les données restent également protégées par RLS.
-- Cartes de synthèse : nombre de commandes, commandes « en attente », somme des totaux enregistrés et nombre de messages non lus.
-- Vue générale des cinq dernières commandes et des cinq derniers messages.
-- Liste des commandes avec nombre d’articles, total, date et changement manuel du statut parmi en attente, confirmée, expédiée, livrée et annulée.
-- Liste des messages avec nom, e-mail, sujet, contenu et action « marquer comme lu ».
-- Chargement périodique des données toutes les 15 secondes; écoute Realtime sur la table `messages` et rafraîchissement lorsque l’onglet redevient visible.
-- Les cartes de revenu additionnent actuellement les totaux des commandes, quel que soit leur statut. En l’absence de paiement, ce chiffre ne représente pas un revenu encaissé et devra être renommé ou recalculé.
-- Il n’y a ni gestion des produits, ni détail client/livraison, ni export, ni recherche/filtre avancé dans l’administration.
-
-## 5. Règles métier actuellement codées
-
-Les valeurs suivantes sont présentes dans le code et doivent être validées par la propriétaire de la boutique avant la mise en production.
-
-| Règle | Valeur codée |
-|---|---|
-| Catégories produit | `Femme`, `Homme`, `Mixte` |
-| Devise | FCFA |
-| Frais de livraison | 2 500 FCFA |
-| Seuil de livraison offerte | Sous-total strictement supérieur à 50 000 FCFA |
-| Statut initial d’une commande | `en attente` |
-| Statuts sélectionnables par l’administration | en attente, confirmée, expédiée, livrée, annulée |
-| Quantité par ligne acceptée par la fonction SQL | 1 à 100 par entrée; stock vérifié côté base |
-| Limite de lignes d’articles envoyées à la fonction | 50 entrées maximum |
-| Confirmation du compte | E-mail requis selon configuration Supabase actuelle |
-
-### 5.1 Décisions commerciales à confirmer
-
-- Le seuil de livraison gratuite doit-il être **strictement supérieur** à 50 000 FCFA ou supérieur/égal?
-- La livraison est-elle un tarif unique pour tout le Sénégal? Qu’en est-il des zones éloignées, du retrait ou de l’international?
-- Une commande est-elle une simple demande, une réservation de stock, une commande ferme ou un paiement immédiat?
-- Quand le stock doit-il être décrémenté : à la demande, à la confirmation ou au paiement?
-- Si une commande est annulée, le stock doit-il être automatiquement remis en vente?
-- Comment traiter les commandes partiellement livrées, les retours, les échanges et les remboursements?
-
-## 6. Architecture et données
-
-### 6.1 Architecture technique observée
-
-- Application monopage React avec TypeScript et Vite.
-- Navigation côté client avec React Router.
-- Styles dans `src/index.css`, combinant Tailwind et classes SENEORA dédiées.
-- Supabase JS est initialisé dans `src/supabase.ts` avec l’URL et une clé publique (`publishable` ou ancienne clé `anon`) fournies par les variables `VITE_SUPABASE_URL` et `VITE_SUPABASE_KEY`.
-- Aucune clé secrète/service-role ne doit être exposée dans le navigateur.
-- Données métier stockées dans PostgreSQL Supabase; la logique critique de création de commande est une fonction SQL RPC.
-
-### 6.2 Tables et relations principales
-
-| Table | Rôle |
-|---|---|
-| `produits` | Catalogue, catégorie, prix, image, description, stock et date de création. |
-| `utilisateurs` | Profil lié à `auth.users`, nom, e-mail et rôle `user` ou `admin`. |
-| `commandes` | Utilisateur propriétaire, instantané des articles, total, frais, statut et date. |
-| `messages` | Coordonnées fournies, sujet, message, date et indicateur de lecture. |
-| `auth.users` | Identité et authentification gérées par Supabase Auth. |
-
-### 6.3 Sécurité base de données observée
-
-- RLS activé sur les quatre tables publiques métier.
-- Lecture publique des produits; écriture des produits réservée à l’administrateur.
-- Lecture du profil limitée à son propriétaire ou à l’administrateur.
-- Lecture des commandes limitée au propriétaire et à l’administrateur; écriture métier via la fonction SQL de commande.
-- Insertion publique des messages, lecture/modification réservées à l’administrateur.
-- Fonction `seneora_is_admin()` utilisée pour les politiques d’administration.
-- Les commandes recalculent prix et stock dans la base au lieu de faire confiance au navigateur.
-
-### 6.4 Points techniques à noter
-
-- Les photos sont des fichiers statiques présents dans `public/images_Parf`; l’espace Supabase Storage n’est pas utilisé.
-- Le panier est local au navigateur et n’est pas synchronisé entre appareils.
-- Aucune table séparée d’historique d’état, de paiements, de livraisons ou de notifications n’est présente.
-- Le projet expose les commandes `npm run dev`, `npm run build`, `npm run lint` et `npm run preview`; aucun cadre de test automatisé n’est déclaré dans `package.json`.
-
-## 7. Fonctionnalités à ajouter et priorités
-
-Les priorités sont proposées selon leur impact sur une boutique réellement exploitable. Elles ne signifient pas que le code est déjà livré.
-
-### P0 — Indispensable avant une ouverture publique
-
-1. **Déploiement et liens Auth publics**
-   - Déployer le site sur un domaine public HTTPS.
-   - Configurer l’URL du site et les redirect URLs dans Supabase pour confirmation et réinitialisation.
-   - Vérifier les liens depuis ordinateur et téléphone; ne pas utiliser `localhost` en production.
-
-2. **Finaliser et valider l’envoi SMTP**
-   - Utiliser des identifiants SMTP Brevo, une clé SMTP (et non une clé API), un login SMTP valable et une adresse d’expédition vérifiée.
-   - Envoyer et recevoir des essais de confirmation et de réinitialisation.
-   - Contrôler les journaux d’authentification Supabase et les journaux transactionnels Brevo.
-
-3. **Recette de sécurité RLS et des comptes**
-   - Vérifier qu’un utilisateur standard ne peut pas consulter ou modifier les commandes d’un autre.
-   - Vérifier que seul l’admin gère les commandes/messages et que le rôle ne peut pas être changé depuis le navigateur.
-   - Réserver les opérations de promotion admin au SQL Editor ou à un futur outil sécurisé.
-
-4. **Information commerciale et légale minimale**
-   - Publier les coordonnées de la boutique, zones et délais de livraison, modalités de paiement, retours/échanges, conditions générales, politique de confidentialité et mentions légales correspondant à l’activité réelle.
-
-### P1 — Nécessaire pour gérer les opérations quotidiennes
-
-1. **Gestion du catalogue dans Admin**
-   - Créer, modifier, archiver et supprimer un produit.
-   - Modifier prix, description, catégorie et stock.
-   - Prévisualiser l’image, empêcher prix négatif et stock négatif, confirmer une suppression.
-   - Gérer les états « actif », « brouillon » et « épuisé » si nécessaire.
-
-2. **Données de commande complètes**
-   - Recueillir le nom de livraison, téléphone, adresse, commune/zone et instructions utiles.
-   - Afficher ces données dans Admin avec une vue détaillée et un identifiant de commande partageable.
-   - Définir les durées de conservation et les accès à ces données personnelles.
-
-3. **Cycle de commande et stock**
-   - Définir les transitions autorisées et conserver un historique des changements.
-   - Décider précisément du moment de réservation/décrémentation du stock et du traitement d’une annulation.
-   - Ajouter une gestion explicite des commandes annulées, du stock insuffisant et des tentatives répétées.
-
-4. **Notifications opérationnelles**
-   - Envoyer un accusé de réception au client après commande.
-   - Notifier l’équipe d’une nouvelle commande ou d’un nouveau message.
-   - Fournir un état d’envoi, journal et action de renvoi.
-
-5. **Paiement adapté au modèle commercial**
-   - Si les paiements à distance sont voulus, intégrer un prestataire disponible au Sénégal et les moyens effectivement acceptés par la boutique.
-   - Confirmer une commande uniquement après un retour de paiement vérifié côté serveur/webhook.
-   - Ne pas stocker les numéros de carte dans l’application.
-
-6. **Améliorer l’erreur et les outils de support**
-   - Ajouter une page d’erreur 404 et des écrans clairs en cas de connexion, catalogue ou commande indisponibles.
-   - Enregistrer des journaux techniques sans mots de passe, clés, jetons ou contenu excessif de messages.
-
-### P2 — Améliorations importantes après lancement
-
-- Espace client avec liste des commandes, détail, statut et réachat.
-- Recherche/filtrage Admin par période, statut, référence, client et catégorie.
-- Export CSV des commandes et des messages pour la comptabilité et le traitement opérationnel.
-- Pages détail produit avec conseils, notes olfactives, contenance, disponibilité et recommandations éditoriales.
-- Gestion centralisée des médias via Supabase Storage ou un service CDN, compression et variantes d’images.
-- Favoris ou liste d’envies; panier synchronisé au compte après connexion.
-- SEO par page, Open Graph, sitemap, robots, données structurées produit et canonical URLs.
-- Mesures d’usage respectueuses de la vie privée, uniquement si elles servent à une décision concrète.
-- Protection antispam du formulaire de contact (limitation de débit, honeypot ou CAPTCHA adapté).
-- Vérification d’accessibilité clavier, contraste, focus, lecteurs d’écran et tailles tactiles.
-
-### P3 — Options à envisager selon le développement commercial
-
-- Programme fidélité ou parrainage.
-- Codes promotionnels, cadeaux, coffrets et cartes cadeaux.
-- Avis vérifiés après achat.
-- Recommandations personnalisées basées sur les préférences explicitement déclarées.
-- Multi-langue ou extension vers d’autres pays/devises.
-- Synchronisation avec transporteur, facturation/comptabilité ou outil de gestion de stock.
-
-## 8. Fonctionnalités non nécessaires à court terme
-
-Pour le lancement d’une seule boutique et d’un catalogue de taille modérée, les éléments suivants ne sont pas prioritaires, sauf besoin métier confirmé :
-
-- Application mobile native iOS/Android alors que le site responsive peut être utilisé sur téléphone.
-- Architecture microservices, GraphQL ou migration vers un backend complexe : Supabase couvre les besoins actuels si les règles RLS et RPC sont vérifiées.
-- Place de marché multi-vendeurs.
-- Gestion multi-entrepôts et prévisions avancées de demande sans volume opérationnel qui le justifie.
-- Chatbot IA avant d’avoir des réponses fiables sur livraison, paiement, retours et catalogue.
-- Abonnement automatique de parfums avant validation de la demande et de la logistique.
-- Programme de fidélité avant d’avoir des commandes répétées mesurables.
-- Animations ou éléments graphiques lourds qui ralentissent les pages mobiles.
-
-## 9. Exigences de qualité
-
-### 9.1 Expérience et compatibilité
-
-- Interface en français, utilisable sur mobile, tablette et ordinateur.
-- Parcours principal visible sans ambiguïté : découvrir → choisir → panier → connexion si nécessaire → commande.
-- Boutons et champs utilisables au clavier, libellés accessibles, erreurs annoncées, focus visible.
-- Images adaptées au mobile, texte lisible, contrastes suffisants et états d’attente explicites.
-- Éviter de présenter une commande comme payée ou confirmée lorsque le paiement n’a pas été effectué.
-
-### 9.2 Performance et disponibilité
-
-- Charger paresseusement les images non visibles immédiatement et optimiser poids/format.
-- Limiter les données lues pour le tableau de bord à ce qui est utile; paginer quand le volume augmente.
-- Afficher des états de chargement, erreur, réessai et résultat vide sur chaque lecture réseau.
-- Prévoir sauvegardes de base, test de restauration et procédure de mise à jour du schéma.
-
-### 9.3 Maintenabilité
-
-- Garder les règles commerciales critiques dans les fonctions de base plutôt que dans le seul navigateur.
-- Documenter les variables d’environnement, URLs de redirection, scripts SQL et étapes de déploiement.
-- Séparer les environnements développement et production Supabase.
-- Prévoir des tests manuels documentés, puis des tests automatisés pour authentification, RLS, commande et calcul de stock quand la portée le justifie.
-
-## 10. Sécurité, données personnelles et conformité
-
-- Ne jamais inclure `service_role`, `sb_secret_*`, SMTP secrets ou jetons d’accès dans une variable frontend `VITE_*`, un dépôt public ou une capture d’écran.
-- Garder RLS activé; contrôler séparément privilèges SQL et politiques RLS.
-- Imposer MFA à l’administration si disponible et utiliser des mots de passe uniques.
-- Limiter les données personnelles collectées aux données nécessaires à la livraison et au support.
-- Définir un délai de conservation et une procédure de suppression/export de compte/données selon les obligations applicables.
-- Ajouter des protections anti-abus sur le formulaire public et surveiller les tentatives de connexion.
-- Vérifier la configuration du domaine expéditeur (authentification du domaine, SPF/DKIM/DMARC selon le fournisseur) pour la délivrabilité.
-- Utiliser HTTPS en production et ne pas transmettre de données personnelles dans les URL ou les journaux.
-
-## 11. Risques et décisions à prendre
-
-| Sujet | Risque ou question | Décision attendue |
-|---|---|---|
-| E-mails Auth | Les liens ne partent pas si SMTP, clé SMTP, login, expéditeur ou service transactionnel n’est pas actif. | Valider un envoi de confirmation et de réinitialisation depuis le domaine public. |
-| Redirection téléphone | Un lien vers `localhost` ne fonctionne que sur l’appareil qui héberge le serveur local. | Déployer et inscrire les URL publiques dans Supabase. |
-| Commande sans paiement | L’écran dit « commande », mais le fonctionnement est une demande transmise pour confirmation. | Choisir entre demande, réservation ferme et achat payé, puis aligner les libellés. |
-| Mesure du revenu | Le tableau de bord additionne toutes les commandes, y compris non payées/annulées. | Afficher « total des commandes enregistrées » ou calculer le chiffre encaissé après paiement. |
-| Stock annulé | Le stock est décrémenté à la création; aucune remise en stock automatique à l’annulation n’est codée. | Définir le processus d’annulation et de correction de stock. |
-| Frais de livraison | Un tarif uniforme est appliqué sans adresse/zone. | Valider le prix, le seuil et les exceptions géographiques. |
-| Images | Les références sont des fichiers du dépôt et les noms d’images actuels sont peu explicites. | Établir une convention de nommage et une procédure de remplacement/optimisation. |
-| Accès admin | Rôle attribué manuellement en SQL; perte du compte administrateur peut compliquer la reprise. | Documenter un compte de secours et protéger la procédure de promotion. |
-
-## 12. Feuille de route recommandée
-
-### Étape 1 — Stabiliser et valider le lancement
-
-- Déployer le site sur une URL publique HTTPS.
-- Finaliser SMTP, expéditeur et redirections; vérifier confirmation/renvoi/récupération sur ordinateur et téléphone.
-- Valider les règles RLS avec un compte anonyme, un client et un admin.
-- Valider catégories, prix, livraison, statut de commande, stock et texte de confirmation.
-- Ajouter les pages légales et une page 404.
-
-### Étape 2 — Rendre la boutique administrable
-
-- Créer la gestion CRUD des produits et des stocks.
-- Ajouter recherche, filtres, détail et export aux commandes/messages Admin.
-- Définir le modèle livraison et collecter les coordonnées nécessaires à la remise du colis.
-- Mettre en place notifications client/équipe et états de commande précis.
-- Corriger l’annulation et la remise en stock selon les règles choisies.
-
-### Étape 3 — Ajouter le paiement et le suivi client si requis
-
-- Sélectionner le prestataire de paiement adapté au pays et au modèle d’encaissement.
-- Implémenter une confirmation serveur via webhook et une réconciliation des paiements.
-- Ajouter l’espace client de suivi et l’historique.
-- Réaliser une recette de sécurité, accessibilité, performance, sauvegarde et restauration.
-
-### Étape 4 — Optimiser la croissance
-
-- Améliorer SEO, images et performances.
-- Mesurer les parcours importants avec une solution respectueuse de la vie privée.
-- Ajouter promotions, fidélité, avis ou recommandations seulement si les données commerciales le justifient.
-
-## 13. Critères de recette
-
-### Parcours client
-
-- Le catalogue s’affiche depuis le projet Supabase prévu et les catégories/recherches/tri donnent les résultats attendus.
-- Le panier conserve ses articles après actualisation sur le même navigateur.
-- Un client non connecté est redirigé vers la connexion avant l’enregistrement d’une commande.
-- Le serveur refuse une commande avec produit inexistant ou stock insuffisant et ne se fie pas au prix transmis par le navigateur.
-- Le message de contact est stocké une fois et apparaît comme non lu dans Admin.
-- Les e-mails de confirmation et de réinitialisation arrivent, leurs liens mènent au domaine public et restent utilisables sur téléphone.
-
-### Administration et sécurité
-
-- Un utilisateur non admin ne peut pas ouvrir les données d’administration ni modifier commandes/messages.
-- Un admin peut consulter commandes/messages, changer les statuts et marquer les messages comme lus.
-- Les nombres affichés dans le dashboard ont une définition métier exacte et ne présentent pas des montants impayés comme des revenus encaissés.
-- Les erreurs réseau, RLS, SMTP et stock sont présentées sans fuite de secret ni confusion sur l’état de la commande.
-
-### Exploitation
-
-- Le projet Supabase de production et le domaine public sont documentés.
-- Les clés secrètes ne sont pas incluses dans le bundle frontend.
-- Une sauvegarde peut être restaurée sur un environnement de test.
-- Les règles de livraison, paiement, retours, données personnelles et support sont accessibles aux clients.
-
-## Conclusion
-
-SENEORA dispose déjà d’une base fonctionnelle de boutique : pages de présentation et de catalogue, panier, demandes de commande sécurisées par la base, comptes, contact et administration de commandes/messages. Le projet doit être considéré comme une **version initiale de prise de commande**, pas encore comme une plateforme de vente intégralement automatisée. Les prochaines priorités sont la validation SMTP et des redirections publiques, la recette des permissions, la gestion quotidienne du catalogue, les informations de livraison, puis le paiement en ligne uniquement si le modèle commercial le demande.
+| Devise | FCFA | Valider si la boutique vise d’autres pays/devises. |
+| Frais livraison | 2 500 FCFA | Valider tarif, zones couvertes et exceptions. |
+| Livraison offerte | Sous-total supérieur à 50 000 FCFA | Confirmer le seuil et préciser strictement supérieur/égal. |
+| Stock | Revalidé au serveur lors de la commande | Définir la durée de réservation et le mécanisme d’annulation/remise en stock. |
+| Paiement | PayTech, en attente de confirmation IPN | Définir remboursement, paiement échoué, délai d’expiration et rapprochement. |
+| Livraison | Statut, opérateur, suivi, coordonnées du livreur et estimation saisis en admin | Fixer les délais par zone, la méthode de calcul et la personne responsable des changements. |
+| Notification | E-mail lorsque le statut de livraison change | Décider si ETA, coordonnées, paiement et nouvelle commande déclenchent aussi une notification. |
+
+## 6. Améliorations et ajouts recommandés
+
+Les priorités ci-dessous sont des propositions. Elles ne sont pas présentées comme déjà livrées.
+
+### P0 — Avant d’ouvrir les ventes publiques
+
+1. **Recette PayTech production** : confirmer l’activation du compte, clés production, URLs de retour/IPN, signatures et montants; effectuer des scénarios acceptés, refusés, annulés, délai dépassé et notification répétée.
+2. **Rapprochement paiement/commande** : vérifier l’idempotence de l’IPN, empêcher les doubles confirmations, journaliser une référence fournisseur et documenter la conciliation avec les versements réels.
+3. **Annulations, remboursements et stock** : définir un parcours administratif et les transitions autorisées; garantir le comportement du stock et tracer l’opération.
+4. **Sécurité RLS** : tester les accès avec un visiteur, deux clients différents et un admin; vérifier qu’un client ne peut jamais lire ou changer les données d’un autre.
+5. **E-mails et domaine** : confirmer/récupérer le compte depuis ordinateur et téléphone; vérifier l’expéditeur Brevo, la délivrabilité, les liens, l’URL publique et l’absence de secret dans le frontend.
+6. **Finalisation des informations légales** : compléter le nom légal et l’adresse postale professionnelle du vendeur, puis faire vérifier les conditions de vente, retours/remboursements et mentions de confidentialité. Les pages d’information sont en place, mais ces éléments doivent être confirmés avant les ventes publiques.
+7. **Sauvegarde** : activer et documenter les sauvegardes de base, accès propriétaire de secours et procédure de restauration.
+
+### P1 — Faciliter l’exploitation quotidienne
+
+- CRUD produits dans l’admin : créer/modifier/désactiver, prix, images, catégorie, stock et disponibilité, avec validations.
+- Fiche produit détaillée : contenance, notes olfactives, marque, conseils, disponibilité, photos et variantes.
+- Recherche, filtres, pagination et vue détaillée dans Admin; filtres par statut/date/référence/client.
+- Accusé de réception de commande et notification interne de nouvelle commande/message; journal d’envoi avec résultat et renvoi contrôlé.
+- Historique d’audit des changements de statut, d’estimation, d’informations de livreur et de paiement, avec acteur et horodatage.
+- Clarifier le sens des métriques Admin : distinguer montant commandé, payé, échoué et remboursé; ne pas présenter des montants non encaissés comme revenu.
+- Ajouter page 404, états d’erreur cohérents, confirmation avant actions irréversibles et messages de réessai utiles.
+- Formaliser les transitions de livraison et de paiement pour empêcher des changements incohérents.
+
+### P2 — Améliorer l’expérience et la visibilité
+
+- SEO par page, titre/description, Open Graph, sitemap, robots et données structurées produit.
+- Optimisation d’images (poids, formats, tailles adaptées), chargement différé et stockage média centralisé.
+- Accessibilité : navigation clavier, focus, labels, contraste, lecteurs d’écran et tests sur mobile.
+- Panier récupérable après connexion ou sur un autre appareil, si besoin métier confirmé.
+- Favoris/liste d’envies, codes promotionnels et recommandations éditoriales après priorisation commerciale.
+- Protection anti-spam/contact et limitation de débit des actions sensibles.
+- Mesures d’usage respectueuses de la vie privée si elles servent à piloter le catalogue ou le parcours d’achat.
+
+### P3 — À envisager avec la croissance
+
+- Intégration API d’un transporteur ou agrégateur, impression d’étiquettes et suivi automatique.
+- Programme de fidélité, avis vérifiés, parrainage et offres saisonnières.
+- Multi-langue/devise, ventes multi-pays, multi-entrepôts ou synchronisation comptable selon volume.
+- Tests automatisés du parcours Auth, RLS, commande, stock, IPN et affichage mobile; procédure de recette à chaque version.
+
+## 7. Éléments non prioritaires à court terme
+
+- Application native iOS/Android avant d’avoir validé l’usage mobile du site responsive.
+- Microservices, GraphQL ou remplacement de Supabase sans contrainte mesurée qui le justifie.
+- Place de marché multi-vendeurs ou multi-entrepôts pour une seule boutique.
+- Chatbot IA avant que les politiques et réponses de livraison/retour soient stables.
+- Abonnement automatique ou fidélité complexe avant d’avoir des commandes récurrentes mesurées.
+- Animations lourdes qui ralentissent l’accès au catalogue ou au panier.
+
+## 8. Sécurité, confidentialité et continuité
+
+- Activer RLS et contrôler les privilèges SQL ainsi que les politiques; masquer l’interface admin ne remplace pas ces contrôles.
+- Ne jamais exposer clé `service_role`, clés PayTech/Brevo, SMTP ou jetons dans le code public, `.env` commité ou bundle navigateur.
+- Séparer les projets/environnements de développement et de production lorsque possible; séparer aussi leurs clés prestataires.
+- Réserver le rôle admin à un petit nombre de comptes; utiliser des mots de passe uniques et MFA si disponible.
+- Ne collecter pour la livraison que les données nécessaires. Définir durée de conservation, correction/suppression et procédure de support conformément aux obligations applicables.
+- Éviter les données personnelles dans les URLs/logs; masquer les secrets et limiter l’accès aux journaux.
+- Surveiller les fonctions Edge, erreurs Auth, IPN et envois e-mail; prévoir une procédure de reprise.
+
+## 9. Feuille de route étape par étape
+
+### Étape 1 — Fermer les risques de mise en ligne
+
+Confirmer les règles commerciales, parcourir les pages publiques, valider Auth et les e-mails, faire la recette des permissions RLS et sauvegarder la base. Garder PayTech en test jusqu’à activation officielle.
+
+### Étape 2 — Valider les paiements réels
+
+Basculer vers les clés production seulement après activation du marchand, valider IPN/signatures/idempotence, montants, cas d’échec et rapprochement; documenter remboursements et traitement manuel.
+
+### Étape 3 — Rendre l’administration fiable
+
+Ajouter audit, transitions contrôlées, indicateurs financiers exacts, outils de recherche et gestion complète des produits/stock; définir alertes et procédures support.
+
+### Étape 4 — Améliorer acquisition et expérience
+
+Optimiser fiches produits, images, SEO, accessibilité, mobile et performance; décider ensuite des favoris, promotions, avis ou programme fidélité selon les ventes.
+
+## 10. Critères de validation proposés
+
+### Client et paiement
+
+- Un utilisateur peut s’inscrire, confirmer son adresse, se connecter et réinitialiser son mot de passe depuis un appareil mobile.
+- Le catalogue, filtres et tri fonctionnent; le panier résiste à une actualisation du même navigateur.
+- Le serveur refuse les prix falsifiés, produits absents et stocks insuffisants.
+- Un paiement en attente, refusé ou annulé n’est jamais montré comme payé; seule la notification fournisseur vérifiée confirme l’encaissement.
+- Un client connecté ne voit que ses propres commandes et informations de livraison.
+- L’estimation absente est présentée clairement, sans date fictive; la référence de commande est préremplie au contact depuis son suivi.
+
+### Administration et notifications
+
+- Un non-admin ne peut pas lire ni modifier les données admin en appelant directement l’API.
+- L’admin peut traiter commande/livraison et consulter les messages; le changement de statut envoie un e-mail au bon client.
+- Si Brevo échoue, l’échec est visible dans les journaux et n’annule pas silencieusement la mise à jour du statut.
+- Les métriques séparent montants payés et impayés.
+
+### Production et sécurité
+
+- Aucun secret serveur n’est présent dans les fichiers publics ou les variables `VITE_*`.
+- Les URLs Auth, paiement et notification utilisent le domaine HTTPS de production.
+- Les migrations sont appliquées dans l’ordre et peuvent être retracées; une sauvegarde peut être restaurée.
+- Les politiques de livraison, retours, paiement, confidentialité et contact sont accessibles au client.
+
+## 11. Conclusion
+
+Le dépôt contient déjà un parcours e-commerce plus avancé qu’un simple catalogue : authentification, commande sécurisée côté base, intégration PayTech, suivi client, gestion de livraison et e-mail de statut. La priorité est maintenant la fiabilité opérationnelle et la validation production (paiement réel, sécurité, stock, remboursements et procédures), puis la gestion complète du catalogue et l’amélioration de la visibilité et de l’expérience d’achat.
