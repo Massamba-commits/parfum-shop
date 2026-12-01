@@ -72,12 +72,14 @@ export default function Shop() {
           <div className="seneora-shop-grid">
             {produitsFiltres.map((product) => (
               <article key={product.id} className="seneora-shop-card">
-                <div className="seneora-shop-image">
+                <button className="seneora-shop-image" onClick={() => navigate(`/products/${product.id}`)} aria-label={`Découvrir ${product.name}`}>
                   <img src={product.image} alt={product.name} loading="lazy" />
-                  <span>{product.categorie}</span>
-                </div>
+                  <span className="seneora-shop-category">{product.categorie}</span>
+                  {product.stock <= 0 && <span className="seneora-shop-stock">Rupture de stock</span>}
+                </button>
                 <div className="seneora-shop-card-info"><div><h2>{product.name}</h2><p>{product.description}</p></div><strong>{prix(product.price)}</strong></div>
-                <button className="seneora-add-button" onClick={() => handleAjouter(product)}>{ajoutId === product.id ? 'Ajouté au panier ✓' : 'Ajouter au panier'}</button>
+                <button className="seneora-shop-detail-link" onClick={() => navigate(`/products/${product.id}`)}>Voir la fragrance <span aria-hidden="true">↗</span></button>
+                <button className="seneora-add-button" onClick={() => handleAjouter(product)} disabled={product.stock <= 0}>{product.stock <= 0 ? 'Indisponible' : ajoutId === product.id ? 'Ajouté au panier ✓' : 'Ajouter au panier'}</button>
               </article>
             ))}
           </div>

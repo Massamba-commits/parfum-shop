@@ -93,14 +93,14 @@ export default function Home() {
           <div className="seneora-product-grid">
             {produitsVedettes.map((product, index) => (
               <article key={product.id} className="seneora-product-card">
-                <button className="seneora-product-image" onClick={() => navigate('/products')} aria-label={`Voir ${product.name}`}>
+                <button className="seneora-product-image" onClick={() => navigate(`/products/${product.id}`)} aria-label={`Découvrir ${product.name}`}>
                   <img src={product.image} alt={product.name} loading="lazy" />
                   {index === 0 && <span className="seneora-product-tag">Sélection SENEORA</span>}
                   <span className="seneora-product-arrow" aria-hidden="true">↗</span>
                 </button>
                 <div className="seneora-product-details"><div><h3>{product.name}</h3><p>{product.categorie}</p></div><span className="seneora-product-price">{prix(product.price)}</span></div>
-                <button className="seneora-add-button" onClick={() => handleAjouter(product)} aria-label={`Ajouter ${product.name} au panier`}>
-                  {ajoutId === product.id ? 'Ajouté au panier ✓' : 'Ajouter au panier'}
+                <button className="seneora-add-button" onClick={() => handleAjouter(product)} disabled={product.stock <= 0} aria-label={`Ajouter ${product.name} au panier`}>
+                  {product.stock <= 0 ? 'Indisponible' : ajoutId === product.id ? 'Ajouté au panier ✓' : 'Ajouter au panier'}
                 </button>
               </article>
             ))}

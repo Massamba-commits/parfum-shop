@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import Footer from '../composants/Footer'
 import { envoyerMessage } from '../Services/messagesServices'
 import { useAuth } from '../context/useAuth'
+import { SENEORA_CONTACT_EMAIL, SENEORA_WHATSAPP_LABEL, SENEORA_WHATSAPP_URL } from '../config/contact'
 
 export default function Contact() {
   const [searchParams] = useSearchParams()
@@ -46,7 +47,7 @@ export default function Contact() {
     <main className="seneora-page seneora-contact-page">
       <section className="seneora-contact-heading"><p className="seneora-eyebrow">NOUS SOMMES À VOTRE ÉCOUTE</p><h1>Parlons <em>parfum.</em></h1><p>Une question sur une fragrance ou votre commande ? Envoyez-nous un message.</p></section>
       <section className="seneora-contact-layout">
-        <div className="seneora-contact-aside"><p className="seneora-eyebrow">SENEORA PARFUMERIE</p><h2>Un conseil,<br /><em>une question ?</em></h2><p>Décrivez-nous ce que vous recherchez. Notre équipe vous répondra dès que possible.</p><div className="seneora-contact-aside-rule" /><p className="seneora-contact-aside-note">Pour un conseil parfum, indiquez-nous les senteurs que vous aimez et l’occasion.</p><span className="seneora-contact-monogram" aria-hidden="true">S</span></div>
+        <div className="seneora-contact-aside"><p className="seneora-eyebrow">SENEORA PARFUMERIE</p><h2>Un conseil,<br /><em>une question ?</em></h2><p>Décrivez-nous ce que vous recherchez. Notre équipe vous répondra dès que possible.</p><a className="seneora-contact-whatsapp" href={SENEORA_WHATSAPP_URL} target="_blank" rel="noreferrer">Écrire sur WhatsApp · {SENEORA_WHATSAPP_LABEL} ↗</a><a className="seneora-contact-email" href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a><div className="seneora-contact-aside-rule" /><p className="seneora-contact-aside-note">Pour un conseil parfum, indiquez-nous les senteurs que vous aimez et l’occasion.</p><span className="seneora-contact-monogram" aria-hidden="true">S</span></div>
         <div className="seneora-contact-form-wrap">
           {envoye ? (
             <div className="seneora-contact-success" role="status"><span aria-hidden="true">✓</span><p className="seneora-eyebrow">MESSAGE ENVOYÉ</p><h2>Merci de nous avoir écrit.</h2><p>Votre message a bien été transmis. Nous reviendrons vers vous dès que possible.</p><button className="seneora-text-link" onClick={() => setEnvoye(false)}>Envoyer un autre message</button></div>

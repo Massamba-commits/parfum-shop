@@ -1,0 +1,100 @@
+import { Link, useParams } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import Footer from '../composants/Footer'
+import { SENEORA_CONTACT_EMAIL, SENEORA_WHATSAPP_LABEL, SENEORA_WHATSAPP_URL } from '../config/contact'
+
+const informations = {
+  livraison: {
+    titre: 'Livraison',
+    intro: 'Les informations utiles avant de finaliser votre commande.',
+  },
+  retours: {
+    titre: 'Retours et remboursements',
+    intro: 'Comment demander un retour ou signaler un problème avec votre commande.',
+  },
+  conditions: {
+    titre: 'Conditions de vente',
+    intro: 'Les principales étapes et règles du parcours de commande SENEORA.',
+  },
+  confidentialite: {
+    titre: 'Confidentialité',
+    intro: 'Quelles informations sont utilisées pour traiter votre compte et votre commande.',
+  },
+} as const
+
+type Section = keyof typeof informations
+
+export default function Informations() {
+  const { section } = useParams<{ section: string }>()
+  const valideSection = section && Object.hasOwn(informations, section) ? section as Section : null
+  const page = valideSection ? informations[valideSection] : null
+
+  return (
+    <main className="seneora-page seneora-info-page">
+      <header className="seneora-info-heading">
+        <p className="seneora-eyebrow">SENEORA PARFUMERIE</p>
+        <h1>{page?.titre ?? 'Informations pratiques'}</h1>
+        <p>{page?.intro ?? 'Livraison, retours, conditions de vente et confidentialité.'}</p>
+      </header>
+      <nav className="seneora-info-nav" aria-label="Informations boutique">
+        {(Object.keys(informations) as Section[]).map((key) => <Link key={key} aria-current={valideSection === key ? 'page' : undefined} to={`/informations/${key}`}>{informations[key].titre}</Link>)}
+      </nav>
+
+      {!valideSection && <section className="seneora-info-content"><p>Choisissez un sujet pour consulter les informations de la boutique.</p></section>}
+
+      {valideSection === 'livraison' && <section className="seneora-info-content">
+        <h2>Délais estimatifs</h2>
+        <p><strong>Dakar :</strong> généralement sous 24 heures après confirmation de la commande.</p>
+        <p><strong>Hors Dakar :</strong> comptez environ 3 à 7 jours. Le délai exact dépend de la destination et sera confirmé par SENEORA après traitement de la commande.</p>
+        <p>Ces délais sont indicatifs. Les 14 régions du Sénégal sont proposées dans le formulaire; si l’adresse est difficile d’accès, contactez-nous avant de payer pour vérifier la desserte.</p>
+        <h2>Frais de livraison</h2>
+        <p>Les frais sont de <strong>2 500 FCFA</strong>. Ils sont offerts lorsque le sous-total des articles dépasse <strong>50 000 FCFA</strong>. Le récapitulatif du panier affiche le montant final avant la redirection vers PayTech.</p>
+        <h2>Suivre une commande</h2>
+        <p>Après paiement confirmé, connectez-vous à votre compte et ouvrez <Link to="/mes-commandes">Mes commandes</Link>. Vous y retrouverez l’avancement et les informations de livraison renseignées par SENEORA.</p>
+        <WhatsAppLink>Nous contacter sur WhatsApp au {SENEORA_WHATSAPP_LABEL}</WhatsAppLink>
+        <p>Vous pouvez aussi nous écrire à <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</p>
+      </section>}
+
+      {valideSection === 'retours' && <section className="seneora-info-content">
+        <h2>Faire une demande</h2>
+        <p>Contactez SENEORA dès que possible en indiquant votre numéro de commande et le motif. Pour un article endommagé ou incorrect, joignez des photos du colis et du produit.</p>
+        <p>Pour les achats en ligne au Sénégal, le décret relatif au commerce électronique prévoit un délai de rétractation de sept jours ouvrables à compter de la réception du produit. Des exceptions peuvent s’appliquer selon la nature du bien.</p>
+        <h2>Frais de retour et remboursement</h2>
+        <p>Les frais directs de renvoi peuvent être à la charge du client, sauf si le produit livré n’est pas le bon. En cas de rétractation, les sommes versées doivent être remboursées au plus tard dans les quinze jours suivant la notification, dans les mêmes conditions de paiement, sous réserve des règles applicables.</p>
+        <p>Nous confirmerons avec vous les modalités de retour avant tout envoi. Ne retournez pas un article sans avoir d’abord contacté SENEORA.</p>
+        <WhatsAppLink>Demander de l’aide sur WhatsApp au {SENEORA_WHATSAPP_LABEL}</WhatsAppLink>
+        <p>Vous pouvez également soumettre votre demande à <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</p>
+        <p className="seneora-info-source">Référence : décret sénégalais n° 2008-718 relatif au commerce électronique, notamment ses articles 12, 14, 17 et 21.</p>
+      </section>}
+
+      {valideSection === 'conditions' && <section className="seneora-info-content">
+        <h2>Commande et paiement</h2>
+        <p>Les prix et totaux sont indiqués en FCFA. Les frais de livraison apparaissent dans le panier avant paiement. Les stocks et montants sont revérifiés par le serveur au moment de la création de la commande.</p>
+        <p>Le paiement est réalisé sur la page sécurisée PayTech. Une commande n’est considérée comme payée qu’après confirmation vérifiée par PayTech; le simple retour du navigateur ne suffit pas.</p>
+        <h2>Livraison et service après-vente</h2>
+        <p>Les délais, frais et modalités de suivi sont détaillés dans notre page <Link to="/informations/livraison">Livraison</Link>. Pour une annulation avant expédition ou toute question, contactez SENEORA avec la référence de commande.</p>
+        <p>Les demandes de retour et de remboursement sont expliquées dans <Link to="/informations/retours">Retours et remboursements</Link>.</p>
+        <WhatsAppLink>Contacter SENEORA sur WhatsApp au {SENEORA_WHATSAPP_LABEL}</WhatsAppLink>
+        <p>Adresse e-mail de contact : <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</p>
+      </section>}
+
+      {valideSection === 'confidentialite' && <section className="seneora-info-content">
+        <h2>Informations utilisées</h2>
+        <p>Pour créer un compte et traiter une commande, SENEORA utilise les informations de compte (nom et e-mail), les coordonnées du destinataire (téléphone et adresse) et les messages envoyés au service client.</p>
+        <h2>Pourquoi elles sont utilisées</h2>
+        <p>Ces informations servent à gérer l’accès au compte, préparer et livrer les commandes, afficher le suivi, répondre aux demandes et envoyer les notifications nécessaires à la commande.</p>
+        <h2>Prestataires et paiement</h2>
+        <p>Supabase héberge l’authentification et les données de la boutique; PayTech traite le paiement sur sa page sécurisée; Brevo peut envoyer les notifications e-mail. SENEORA ne demande ni ne stocke les numéros complets de carte bancaire dans le site.</p>
+        <h2>Accès et demandes relatives aux données</h2>
+        <p>Un client connecté consulte ses propres commandes. Pour demander l’accès, la correction ou la suppression de données, contactez SENEORA. Certaines informations de commande peuvent devoir être conservées pour le suivi ou les obligations applicables.</p>
+        <WhatsAppLink>Nous contacter sur WhatsApp au {SENEORA_WHATSAPP_LABEL}</WhatsAppLink>
+        <p>Pour les demandes relatives aux données, vous pouvez aussi écrire à <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</p>
+      </section>}
+      <Footer />
+    </main>
+  )
+}
+
+function WhatsAppLink({ children }: { children: ReactNode }) {
+  return <a className="seneora-whatsapp-link" href={SENEORA_WHATSAPP_URL} target="_blank" rel="noreferrer">{children} ↗</a>
+}
