@@ -2,7 +2,7 @@
 
 ## Boutique en ligne de parfums
 
-**Version :** 2.3
+**Version :** 2.4
 **Date :** 2 décembre 2026
 **Statut :** état du projet et feuille de route
 **Périmètre :** application présente dans le dépôt, schéma SQL, migrations et fonctions Supabase.
@@ -156,7 +156,7 @@ Exemple de réponse rencontrée : `{"success":true,"message":"Remboursement en c
 
 ### 3.6 Contact et administration
 
-- Le formulaire Contact enregistre les messages dans Supabase. Depuis une commande, il peut être prérempli avec une référence.
+- Le formulaire Contact enregistre les messages dans Supabase. Depuis une commande, il peut être prérempli avec une référence. Pour un client connecté, la fonction `seneora-notifier-message` envoie une alerte Brevo à l’adresse SENEORA configurée et permet de répondre directement au client.
 - La page Contact, le panier, le pied de page et les pages d’information proposent un accès WhatsApp et un e-mail de contact.
 - Les pages `/informations/livraison`, `/informations/retours`, `/informations/conditions` et `/informations/confidentialite` décrivent les informations pratiques. L’identité légale complète et l’adresse postale du vendeur restent à compléter avant le lancement public.
 - L’admin comprend les vues de synthèse, commandes/livraisons et messages; l’administrateur peut traiter les statuts et marquer les messages comme lus. Après confirmation finale dans PayTech, l’admin peut marquer un paiement payé comme remboursé; le filtre Paiement permet ensuite de retrouver ces commandes.
@@ -375,6 +375,7 @@ Configurer les secrets dans **Supabase → Edge Functions → Secrets** (ou avec
 | `BREVO_API_KEY` | Clé API Brevo autorisée à envoyer des e-mails transactionnels. |
 | `SENEORA_FROM_EMAIL` | Adresse expéditeur vérifiée dans Brevo. |
 | `SENEORA_FROM_NAME` | Nom visible de l’expéditeur; valeur par défaut `SENEORA`. |
+| `SENEORA_CONTACT_EMAIL` | Destinataire des alertes de nouveaux messages; facultatif, l’adresse publique de contact est utilisée par défaut. |
 
 Les e-mails d’inscription/confirmation/mot de passe utilisent le SMTP de Supabase Auth. Les e-mails de changement d’état de livraison utilisent la fonction Edge et l’API Brevo; une clé SMTP Brevo n’est pas interchangeable avec `BREVO_API_KEY`. Pour limiter les spams, `SENEORA_FROM_EMAIL` doit utiliser le domaine que SENEORA contrôle et qui est authentifié dans Brevo. Copier les enregistrements DKIM/DMARC demandés dans le DNS chez le fournisseur du domaine; ne pas créer un deuxième enregistrement SPF si le domaine en possède déjà un. Brevo indique que l’authentification améliore les chances d’arrivée en boîte de réception, sans la garantir.
 
@@ -387,6 +388,7 @@ npx supabase login
 npx supabase link --project-ref <project-ref>
 npx supabase functions deploy paytech-create-checkout --project-ref <project-ref>
 npx supabase functions deploy paytech-ipn --project-ref <project-ref>
+npx supabase functions deploy seneora-notifier-message --project-ref <project-ref>
 npx supabase functions deploy seneora-notifier-livraison --project-ref <project-ref>
 ```
 

@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.seneora-notifier-livraison]
 verify_jwt = true
+
+[functions.seneora-notifier-message]
+verify_jwt = true
