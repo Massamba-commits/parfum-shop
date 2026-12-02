@@ -14,7 +14,7 @@ Application web de vente de parfums, en français et en FCFA. Le projet comprend
 - Paiement hébergé PayTech et retour de paiement; la confirmation serveur repose sur l’IPN PayTech.
 - Si la confirmation PayTech tarde, la page de retour conseille de consulter ses commandes avant de tenter un nouveau paiement.
 - Espace `/mes-commandes` : le client connecté voit ses propres commandes, leur paiement, l’avancement de la livraison, l’estimation et les coordonnées du livreur renseignées.
-- Contact avec enregistrement du message; depuis une commande, le formulaire peut inclure sa référence.
+- Contact avec enregistrement du message; depuis une commande, le formulaire peut inclure sa référence. Pour les clients connectés, une Edge Function Brevo envoie aussi une notification à l’adresse de contact SENEORA, avec réponse directe au client.
 - Pages d’informations accessibles depuis le pied de page : livraison, retours/remboursements, conditions de vente et confidentialité.
 - Administration `/admin` : aperçu, commandes, livraisons et messages; filtres par recherche et statut, paiement et dates pour les commandes, recherche/statut pour les livraisons, recherche/lecture pour les messages; mise à jour de statut, transporteur, suivi, livreur et estimation; après confirmation finale dans PayTech, marquage manuel d’un paiement comme remboursé.
 - Dans l’administration des livraisons, les informations sont enregistrées avec le bouton « Confirmer les informations »; le changement de statut est bloqué tant que les champs modifiés n’ont pas été confirmés. L’e-mail de statut affiche le nom et le téléphone du livreur s’ils sont renseignés.
@@ -97,6 +97,7 @@ Ajoutez les secrets dans **Supabase → Edge Functions → Secrets** (ou avec la
 | `BREVO_API_KEY` | Clé API Brevo autorisée pour l’envoi d’e-mails transactionnels. |
 | `SENEORA_FROM_EMAIL` | Adresse expéditeur vérifiée dans Brevo. |
 | `SENEORA_FROM_NAME` | Nom affiché comme expéditeur; facultatif, valeur par défaut `SENEORA`. |
+| `SENEORA_CONTACT_EMAIL` | Destinataire des alertes de nouveaux messages; facultatif, l’adresse publique de contact sert de valeur par défaut. |
 
 La fonction de notification utilise l’API Brevo et `BREVO_API_KEY`, pas une clé SMTP. Le SMTP configuré dans Supabase Auth est un réglage distinct : il sert aux e-mails d’inscription et de réinitialisation de mot de passe.
 
@@ -107,6 +108,7 @@ npx supabase login
 npx supabase link --project-ref <project-ref>
 npx supabase functions deploy paytech-create-checkout --project-ref <project-ref>
 npx supabase functions deploy paytech-ipn --project-ref <project-ref>
+npx supabase functions deploy seneora-notifier-message --project-ref <project-ref>
 npx supabase functions deploy seneora-notifier-livraison --project-ref <project-ref>
 ```
 
