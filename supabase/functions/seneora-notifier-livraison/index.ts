@@ -91,7 +91,7 @@ Deno.serve(async (request: Request) => {
 
   const { data: commande, error: commandeError } = await serviceClient
     .from('commandes')
-    .select('user_id')
+    .select('user_id,items')
     .eq('id', livraison.commande_id)
     .maybeSingle()
   if (commandeError || !commande?.user_id) return respond(500, { error: 'order_not_found' })
@@ -108,9 +108,14 @@ Deno.serve(async (request: Request) => {
   const nomLivreur = livraison.livreur_nom?.trim() || ''
   const telephoneLivreur = livraison.livreur_telephone?.trim() || ''
   const telephoneLivreurLien = telephoneLivreur.replace(/[^\d+]/g, '')
-  const sujet = `Mise à jour de votre livraison · Commande #${livraison.commande_id}`
+  const articles = Array.isArray(commande.items) ? commande.items as Array<{ name?: unknown }> : []
+  const nomPremierProduit = typeof articles[0]?.name === 'string' ? articles[0].name.trim().replace(/\s+/g, ' ').slice(0, 100) : ''
+  const libelleProduit = nomPremierProduit
+    ? `${nomPremierProduit}${articles.length > 1 ? '…' : ''}`
+    : 'Votre commande'
+  const sujet = `Mise à jour de livraison · ${libelleProduit}`
   const texte = [
-    `Bonjour ${nomClient}, — commande #${livraison.commande_id}`,
+    `Bonjour ${nomClient} · ${libelleProduit}`,
     `Statut : ${statutLisible}.`,
     estimation ? `Date estimée : ${estimation}.` : '',
     livraison.numero_suivi ? `Numéro de suivi : ${livraison.numero_suivi}.` : '',
@@ -122,7 +127,7 @@ Deno.serve(async (request: Request) => {
     'SENEORA',
   ].filter(Boolean).join('\n')
 
-  const html = `<!doctype html><html lang="fr"><body style="margin:0;padding:12px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.45"><main style="max-width:520px;margin:auto;padding:16px;background:#fff;border:1px solid #e9e1d9"><p style="margin:0 0 8px;color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA</p><p style="margin:0 0 8px">Bonjour ${escapeHtml(nomClient)} · Commande <strong>#${livraison.commande_id}</strong></p><p style="margin:0 0 8px"><strong>Statut : ${escapeHtml(statutLisible)}</strong></p>${estimation ? `<p style="margin:0">Livraison estimée : ${escapeHtml(estimation)}</p>` : ''}${livraison.numero_suivi ? `<p style="margin:0">Suivi : ${escapeHtml(livraison.numero_suivi)}</p>` : ''}${livraison.transporteur ? `<p style="margin:0">Transporteur : ${escapeHtml(livraison.transporteur)}</p>` : ''}${nomLivreur ? `<p style="margin:0">Livreur : ${escapeHtml(nomLivreur)}</p>` : ''}${telephoneLivreur ? `<p style="margin:0">Téléphone : <a href="tel:${escapeHtml(telephoneLivreurLien)}">${escapeHtml(telephoneLivreur)}</a></p>` : ''}<p style="margin:12px 0 0"><a href="${escapeHtml(lienSuivi)}" style="display:inline-block;padding:9px 13px;background:#4b172b;color:#fff;text-decoration:none">Suivre ma commande</a></p></main></body></html>`
+  const html = `<!doctype html><html lang="fr"><body style="margin:0;padding:12px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.45"><main style="max-width:520px;margin:auto;padding:16px;background:#fff;border:1px solid #e9e1d9"><p style="margin:0 0 8px;color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA</p><p style="margin:0 0 8px">Bonjour ${escapeHtml(nomClient)} · <strong>${escapeHtml(libelleProduit)}</strong></p><p style="margin:0 0 8px"><strong>Statut : ${escapeHtml(statutLisible)}</strong></p>${estimation ? `<p style="margin:0">Livraison estimée : ${escapeHtml(estimation)}</p>` : ''}${livraison.numero_suivi ? `<p style="margin:0">Suivi : ${escapeHtml(livraison.numero_suivi)}</p>` : ''}${livraison.transporteur ? `<p style="margin:0">Transporteur : ${escapeHtml(livraison.transporteur)}</p>` : ''}${nomLivreur ? `<p style="margin:0">Livreur : ${escapeHtml(nomLivreur)}</p>` : ''}${telephoneLivreur ? `<p style="margin:0">Téléphone : <a href="tel:${escapeHtml(telephoneLivreurLien)}">${escapeHtml(telephoneLivreur)}</a></p>` : ''}<p style="margin:12px 0 0"><a href="${escapeHtml(lienSuivi)}" style="display:inline-block;padding:9px 13px;background:#4b172b;color:#fff;text-decoration:none">Suivre ma commande</a></p></main></body></html>`
 
   try {
     const brevoResponse = await fetch('https://api.brevo.com/v3/smtp/email', {
