@@ -16,7 +16,8 @@ Application web de vente de parfums, en français et en FCFA. Le projet comprend
 - Espace `/mes-commandes` : le client connecté voit ses propres commandes, leur paiement, l’avancement de la livraison, l’estimation et les coordonnées du livreur renseignées.
 - Contact avec enregistrement du message; depuis une commande, le formulaire peut inclure sa référence.
 - Pages d’informations accessibles depuis le pied de page : livraison, retours/remboursements, conditions de vente et confidentialité.
-- Administration `/admin` : aperçu, commandes, livraisons et messages; filtres par recherche et statut, paiement et dates pour les commandes, recherche/statut pour les livraisons, recherche/lecture pour les messages; mise à jour de statut, transporteur, suivi, livreur et estimation.
+- Administration `/admin` : aperçu, commandes, livraisons et messages; filtres par recherche et statut, paiement et dates pour les commandes, recherche/statut pour les livraisons, recherche/lecture pour les messages; mise à jour de statut, transporteur, suivi, livreur et estimation; après confirmation finale dans PayTech, marquage manuel d’un paiement comme remboursé.
+- Dans l’administration des livraisons, les informations sont enregistrées avec le bouton « Confirmer les informations »; le changement de statut est bloqué tant que les champs modifiés n’ont pas été confirmés. L’e-mail de statut affiche le nom et le téléphone du livreur s’ils sont renseignés.
 - Notification e-mail au client quand le statut de livraison change, envoyée par une fonction Supabase et l’API transactionnelle Brevo.
 
 ## Technologies
@@ -147,3 +148,15 @@ supabase/migrations/       Évolutions SQL ordonnées
 supabase/functions/        Fonctions paiement et e-mail livraison
 docs/                      Documentation du projet
 ```
+
+## Documentation complète
+
+Le [cahier des charges SENEORA](docs/cahier-des-charges-seneora.md) décrit le périmètre actuel, l’architecture, les règles métier, les priorités, les risques de mise en production et les procédures détaillées, notamment le remboursement PayTech avec Postman. Une version Word exportable est disponible dans [`docs/Cahier_des_charges_SENEORA.docx`](docs/Cahier_des_charges_SENEORA.docx).
+
+Pour générer ou mettre à jour l’export Word depuis un fichier Markdown :
+
+```bash
+python scripts/generate_cahier_docx.py
+```
+
+Le script accepte aussi un chemin Markdown et un chemin DOCX de destination en arguments.

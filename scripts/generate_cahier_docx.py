@@ -1,13 +1,14 @@
 from datetime import datetime, timezone
 from pathlib import Path
 import re
+import argparse
 import zipfile
 import xml.etree.ElementTree as ET
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "docs" / "cahier-des-charges-seneora.md"
-OUTPUT = ROOT / "docs" / "Cahier_des_charges_SENEORA.docx"
+DEFAULT_SOURCE = ROOT / "docs" / "cahier-des-charges-seneora.md"
+DEFAULT_OUTPUT = ROOT / "docs" / "Cahier_des_charges_SENEORA.docx"
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -48,7 +49,7 @@ def add_text_run(paragraph, text, *, bold=False, italic=False, color=None, size=
 
 
 def add_inline(paragraph, text, base_color=None):
-    pattern = re.compile(r"(\*\*.+?\*\*|\*.+?\*|`.+?`)")
+    pattern = re.compile(r"(\*\*.+?\*\*|\*.+?\*|`.+?`|\[.+?\]\(https?://[^)]+\))")
     cursor = 0
     for match in pattern.finditer(text):
         if match.start() > cursor:
@@ -58,6 +59,10 @@ def add_inline(paragraph, text, base_color=None):
             add_text_run(paragraph, token[2:-2], bold=True, color=base_color)
         elif token.startswith("`"):
             add_text_run(paragraph, token[1:-1], font="Consolas", color="71404D")
+        elif token.startswith("["):
+            link = re.fullmatch(r"\[(.+?)\]\((https?://[^)]+)\)", token)
+            if link:
+                add_text_run(paragraph, f"{link.group(1)} ({link.group(2)})", color=base_color)
         else:
             add_text_run(paragraph, token[1:-1], italic=True, color=base_color)
         cursor = match.end()
@@ -178,7 +183,7 @@ def header_xml():
     p = element(root, "p")
     ppr = element(p, "pPr")
     element(ppr, "jc", {"val": "right"})
-    add_text_run(p, "SENEORA  |  CAHIER DES CHARGES", bold=True, color="8B555D", size=16)
+    add_text_run(p, "SENEORA  |  DOCUMENT DE RÉFÉRENCE", bold=True, color="8B555D", size=16)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
@@ -278,7 +283,12 @@ def parse_markdown(lines):
 
 
 def main():
-    lines = SOURCE.read_text(encoding="utf-8").splitlines()
+    parser = argparse.ArgumentParser(description="Convertit un document Markdown SENEORA en fichier Word.")
+    parser.add_argument("source", nargs="?", type=Path, default=DEFAULT_SOURCE, help="Fichier Markdown source")
+    parser.add_argument("output", nargs="?", type=Path, default=DEFAULT_OUTPUT, help="Fichier DOCX à créer")
+    args = parser.parse_args()
+    lines = args.source.read_text(encoding="utf-8").splitlines()
+    title = lines[0].removeprefix("# ").strip()
     document = ET.Element(q("document"))
     body = parse_markdown(lines)
     document.append(body)
@@ -308,14 +318,14 @@ def main():
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     core = f'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
- <dc:title>Cahier des charges — SENEORA Parfumerie</dc:title><dc:subject>Cadrage fonctionnel et technique</dc:subject><dc:creator>SENEORA Parfumerie</dc:creator>
+ <dc:title>{title}</dc:title><dc:subject>Document de référence SENEORA</dc:subject><dc:creator>SENEORA Parfumerie</dc:creator>
  <dcterms:created xsi:type="dcterms:W3CDTF">{now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">{now}</dcterms:modified>
 </cp:coreProperties>'''
     app = '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Microsoft Word</Application></Properties>'''
 
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(OUTPUT, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(args.output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("[Content_Types].xml", content_types)
         archive.writestr("_rels/.rels", root_rels)
         archive.writestr("word/document.xml", doc_xml)
@@ -325,7 +335,7 @@ def main():
         archive.writestr("word/_rels/document.xml.rels", doc_rels)
         archive.writestr("docProps/core.xml", core)
         archive.writestr("docProps/app.xml", app)
-    print(OUTPUT)
+    print(args.output)
 
 
 if __name__ == "__main__":

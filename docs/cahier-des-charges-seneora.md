@@ -2,12 +2,27 @@
 
 ## Boutique en ligne de parfums
 
-**Version :** 2.1
-**Date :** 1 décembre 2026
+**Version :** 2.3
+**Date :** 2 décembre 2026
 **Statut :** état du projet et feuille de route
 **Périmètre :** application présente dans le dépôt, schéma SQL, migrations et fonctions Supabase.
 
 > Ce document sépare les fonctions repérées dans le code des propositions à réaliser. Une fonction intégrée n’est pas nécessairement validée en production : les paiements PayTech ont notamment besoin d’une activation marchand et d’une recette avec les clés de production.
+
+## Sommaire
+
+1. Résumé du projet
+2. Utilisateurs et rôles
+3. Fonctionnalités présentes dans le dépôt
+4. Architecture et données
+5. Règles métier à confirmer
+6. Améliorations et ajouts recommandés
+7. Éléments non prioritaires à court terme
+8. Sécurité, confidentialité et continuité
+9. Feuille de route étape par étape
+10. Critères de validation proposés
+11. Installation, configuration et exploitation
+12. Conclusion
 
 ## 1. Résumé du projet
 
@@ -97,13 +112,45 @@ Une page 404 explicite n’est pas identifiée dans le routage actuel. Les fiche
 
 **Limite de lancement :** l’intégration du code ne signifie pas que le compte est activé pour les encaissements réels. Le compte marchand, les URLs de redirection et IPN, les clés `prod`, le rapprochement financier, les annulations et remboursements doivent être validés avec PayTech avant les ventes publiques. Le mode test ne doit pas servir à encaisser des clients.
 
+#### Remboursement PayTech : procédure opérateur actuelle
+
+Le remboursement est demandé dans PayTech, puis son résultat final est reporté dans SENEORA. Le bouton SENEORA ne rembourse pas le client.
+
+1. Dans l’administration SENEORA, repérer la commande payée et noter son numéro `#ID`.
+2. Retrouver la référence PayTech liée à cette commande. La valeur à envoyer est `paiements.reference`, qui correspond à `ref_command` transmis lors de la création du paiement. Ce n’est pas `commandes.id`, `paiements.id` ni `paiements.provider_reference` (jeton PayTech).
+3. Dans l’espace marchand PayTech, vérifier le paiement concerné (montant, date et référence) et son statut réussi.
+4. Dans Postman, préparer une requête `POST` vers `https://paytech.sn/api/payment/refund-payment`.
+5. Dans **Headers**, ajouter `API_KEY` et `API_SECRET` avec la paire de clés PayTech autorisée pour ce compte.
+6. Dans **Body**, choisir **x-www-form-urlencoded**, puis ajouter `ref_command` avec la valeur exacte de `paiements.reference`.
+7. Envoyer une seule fois et conserver la réponse, le code HTTP, la date et la référence. Ne pas inclure les clés dans une capture ou un dépôt.
+8. Si Postman affiche **Could not send request** sans code HTTP, vérifier l’agent Desktop/Postman Desktop et l’historique PayTech avant toute répétition : la requête peut avoir atteint le fournisseur malgré une réponse réseau perdue.
+9. Si PayTech répond **Remboursement en cours**, la demande est en traitement, pas encore confirmée comme terminée. Ne pas la renvoyer; suivre la section **Voir Remboursements** de l’espace PayTech ou demander le statut au support PayTech.
+10. Une fois le remboursement indiqué comme terminé par PayTech, retourner dans `/admin` → **Commandes** et cliquer **Marquer remboursée** sur la ligne payée. Confirmer la boîte de dialogue. La colonne Paiement doit afficher **Remboursé**; le filtre Paiement permet ensuite de retrouver ces commandes.
+
+Exemple de configuration Postman :
+
+| Paramètre | Valeur |
+|---|---|
+| Method | `POST` |
+| URL | `https://paytech.sn/api/payment/refund-payment` |
+| Header | `API_KEY: <clé API PayTech>` |
+| Header | `API_SECRET: <clé secrète PayTech>` |
+| Body type | `x-www-form-urlencoded` |
+| Body field | `ref_command: <valeur de paiements.reference>` |
+
+Exemple de réponse rencontrée : `{"success":true,"message":"Remboursement en cours"}`. Cette réponse n’atteste pas que le client a déjà reçu l’argent. Aucun SQL `DELETE` n’est nécessaire ou approprié pour rembourser une commande.
+
+**État technique actuel :** le bouton admin met à jour `commandes.payment_status` à `refunded` après confirmation humaine; il ne fait pas d’appel API de remboursement. La ligne de `paiements` correspondant à l’encaissement reste conservée avec son statut `completed` pour garder la trace du paiement d’origine. `paytech-ipn` traite actuellement `sale_complete` et `sale_canceled`, ignore les autres événements, et `paytech-create-checkout` n’envoie pas de `refund_notif_url`. Le statut de remboursement est donc rapproché manuellement.
+
+**Références officielles :** [Documentation PayTech (remboursement et `refund_notif_url`)](https://doc.paytech.sn/doc_paytech.php), [présentation de la liste des transactions PayTech](https://paytech.sn/assets/Paytech_Business_presentation.pdf#page=11), [agents Postman](https://learning.postman.com/docs/getting-started/basics/about-postman-agent).
+
 ### 3.5 Suivi et livraison
 
 - `/mes-commandes` est réservé aux clients connectés; les politiques de base doivent limiter chaque client à ses commandes.
 - Le client voit la référence, le paiement, le statut de livraison, l’historique/statut disponible, l’estimation si elle a été renseignée, le transporteur, le numéro de suivi et les coordonnées du livreur saisies par l’admin.
 - Depuis le contexte de commande, le client peut contacter SENEORA à propos de cette commande; la référence est préremplie.
-- Le dashboard admin permet de renseigner/mettre à jour le transporteur, le numéro de suivi, le nom et le téléphone du livreur, ainsi qu’une date estimée.
-- Une Edge Function `seneora-notifier-livraison` vérifie la session et les droits d’administration, puis envoie une notification Brevo au client lorsque le statut de livraison change.
+- Le dashboard admin permet de renseigner le transporteur, le numéro de suivi, le nom et le téléphone du livreur, ainsi qu’une date estimée. Le bouton **Confirmer les informations** enregistre explicitement ces champs; si des modifications ne sont pas confirmées, le changement de statut est bloqué pour éviter qu’un e-mail parte sans le numéro du livreur actualisé.
+- Une Edge Function `seneora-notifier-livraison` vérifie la session et les droits d’administration, puis envoie une notification Brevo au client lorsque le statut de livraison change. L’e-mail affiche la date estimée, le transporteur, le numéro de suivi, le nom du livreur et son téléphone lorsque ces champs ont été renseignés.
 - La mise à jour de l’estimation seule n’est pas garantie d’envoyer un e-mail; cela doit être décidé et implémenté si nécessaire.
 - Aucun transporteur n’est identifié comme intégré par API. La gestion observée est opérée par l’équipe SENEORA.
 
@@ -112,10 +159,10 @@ Une page 404 explicite n’est pas identifiée dans le routage actuel. Les fiche
 - Le formulaire Contact enregistre les messages dans Supabase. Depuis une commande, il peut être prérempli avec une référence.
 - La page Contact, le panier, le pied de page et les pages d’information proposent un accès WhatsApp et un e-mail de contact.
 - Les pages `/informations/livraison`, `/informations/retours`, `/informations/conditions` et `/informations/confidentialite` décrivent les informations pratiques. L’identité légale complète et l’adresse postale du vendeur restent à compléter avant le lancement public.
-- L’admin comprend les vues de synthèse, commandes/livraisons et messages; l’administrateur peut traiter les statuts et marquer les messages comme lus.
+- L’admin comprend les vues de synthèse, commandes/livraisons et messages; l’administrateur peut traiter les statuts et marquer les messages comme lus. Après confirmation finale dans PayTech, l’admin peut marquer un paiement payé comme remboursé; le filtre Paiement permet ensuite de retrouver ces commandes.
 - Les commandes se filtrent par recherche (ID/produit), statut, état du paiement et période. Les livraisons se filtrent par recherche (commande, client, adresse, livreur ou numéro de suivi) et statut. Les messages se filtrent par recherche et état lu/non lu.
 - Le rafraîchissement du dashboard et les mises à jour de messages sont pris en charge dans l’interface.
-- L’interface n’est pas encore un outil complet de gestion du catalogue, des promotions, des remboursements ou des rôles.
+- L’interface n’est pas encore un outil complet de gestion du catalogue, des promotions ou des rôles. Le marquage administratif du remboursement est manuel; l’API de remboursement PayTech n’est pas appelée depuis SENEORA.
 
 ### 3.7 Authentification et e-mails
 
@@ -159,7 +206,7 @@ Les règles RLS sont une frontière de sécurité essentielle : le client ne doi
 | Frais livraison | 2 500 FCFA | Valider tarif, zones couvertes et exceptions. |
 | Livraison offerte | Sous-total supérieur à 50 000 FCFA | Confirmer le seuil et préciser strictement supérieur/égal. |
 | Stock | Revalidé au serveur lors de la commande | Définir la durée de réservation et le mécanisme d’annulation/remise en stock. |
-| Paiement | PayTech, en attente de confirmation IPN | Définir remboursement, paiement échoué, délai d’expiration et rapprochement. |
+| Paiement | PayTech, en attente de confirmation IPN; remboursement demandé séparément puis marqué manuellement après confirmation | Automatiser le retour de remboursement, définir paiement échoué, délai d’expiration et rapprochement. |
 | Livraison | Statut, opérateur, suivi, coordonnées du livreur et estimation saisis en admin | Fixer les délais par zone, la méthode de calcul et la personne responsable des changements. |
 | Notification | E-mail lorsque le statut de livraison change | Décider si ETA, coordonnées, paiement et nouvelle commande déclenchent aussi une notification. |
 
@@ -171,9 +218,9 @@ Les priorités ci-dessous sont des propositions. Elles ne sont pas présentées 
 
 1. **Recette PayTech production** : confirmer l’activation du compte, clés production, URLs de retour/IPN, signatures et montants; effectuer des scénarios acceptés, refusés, annulés, délai dépassé et notification répétée.
 2. **Rapprochement paiement/commande** : vérifier l’idempotence de l’IPN, empêcher les doubles confirmations, journaliser une référence fournisseur et documenter la conciliation avec les versements réels.
-3. **Annulations, remboursements et stock** : définir un parcours administratif et les transitions autorisées; garantir le comportement du stock et tracer l’opération.
+3. **Annulations, remboursements et stock** : l’admin peut déjà marquer une commande remboursée après traitement PayTech; ajouter une IPN de remboursement authentifiée, un historique d’audit et les transitions autorisées; garantir le comportement du stock et tracer l’opération.
 4. **Sécurité RLS** : tester les accès avec un visiteur, deux clients différents et un admin; vérifier qu’un client ne peut jamais lire ou changer les données d’un autre.
-5. **E-mails et domaine** : confirmer/récupérer le compte depuis ordinateur et téléphone; vérifier l’expéditeur Brevo, la délivrabilité, les liens, l’URL publique et l’absence de secret dans le frontend.
+5. **E-mails et domaine** : confirmer/récupérer le compte depuis ordinateur et téléphone; utiliser un expéditeur sur un domaine professionnel contrôlé par SENEORA, l’authentifier avec les enregistrements DNS fournis par Brevo (DKIM/DMARC et SPF lorsque requis par la configuration), vérifier les liens, l’URL publique et l’absence de secret dans le frontend. L’expéditeur ne peut pas imposer la boîte principale du destinataire.
 6. **Finalisation des informations légales** : compléter le nom légal et l’adresse postale professionnelle du vendeur, puis faire vérifier les conditions de vente, retours/remboursements et mentions de confidentialité. Les pages d’information sont en place, mais ces éléments doivent être confirmés avant les ventes publiques.
 7. **Sauvegarde** : activer et documenter les sauvegardes de base, accès propriétaire de secours et procédure de restauration.
 
@@ -184,6 +231,7 @@ Les priorités ci-dessous sont des propositions. Elles ne sont pas présentées 
 - Recherche, filtres, pagination et vue détaillée dans Admin; filtres par statut/date/référence/client.
 - Accusé de réception de commande et notification interne de nouvelle commande/message; journal d’envoi avec résultat et renvoi contrôlé.
 - Historique d’audit des changements de statut, d’estimation, d’informations de livreur et de paiement, avec acteur et horodatage.
+- Automatiser le rapprochement des remboursements avec `refund_notif_url` et un traitement vérifié/idempotent de `refund_complete`; conserver le statut du paiement initial et ajouter une trace distincte du remboursement.
 - Clarifier le sens des métriques Admin : distinguer montant commandé, payé, échoué et remboursé; ne pas présenter des montants non encaissés comme revenu.
 - Ajouter page 404, états d’erreur cohérents, confirmation avant actions irréversibles et messages de réessai utiles.
 - Formaliser les transitions de livraison et de paiement pour empêcher des changements incohérents.
@@ -267,6 +315,110 @@ Optimiser fiches produits, images, SEO, accessibilité, mobile et performance; d
 - Les migrations sont appliquées dans l’ordre et peuvent être retracées; une sauvegarde peut être restaurée.
 - Les politiques de livraison, retours, paiement, confidentialité et contact sont accessibles au client.
 
-## 11. Conclusion
+## 11. Installation, configuration et exploitation
 
-Le dépôt contient déjà un parcours e-commerce plus avancé qu’un simple catalogue : authentification, commande sécurisée côté base, intégration PayTech, suivi client, gestion de livraison et e-mail de statut. La priorité est maintenant la fiabilité opérationnelle et la validation production (paiement réel, sécurité, stock, remboursements et procédures), puis la gestion complète du catalogue et l’amélioration de la visibilité et de l’expérience d’achat.
+### 11.1 Ouvrir le projet en local
+
+Prérequis : Node.js et npm. À la racine du dépôt :
+
+```bash
+npm install
+npm run dev
+```
+
+Le navigateur utilise un fichier `.env` local avec les deux paramètres publics Supabase :
+
+```env
+VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+VITE_SUPABASE_KEY=<publishable-ou-anon-key>
+```
+
+Cette clé navigateur est publique et doit être protégée par RLS. Ne jamais mettre `service_role`, une clé `sb_secret_*`, une clé PayTech, une clé Brevo ou un secret SMTP dans une variable `VITE_*`; ne pas commiter `.env`.
+
+Commandes du projet : `npm run dev` démarre Vite, `npm run build` lance TypeScript puis le build Vite, `npm run lint` lance ESLint et `npm run preview` sert le build localement.
+
+### 11.2 Préparer ou mettre à jour Supabase
+
+Pour un projet Supabase neuf, appliquer dans **SQL Editor** dans cet ordre :
+
+1. `supabase/setup-seneora.sql` — schéma de base et politiques initiales.
+2. `supabase/migrations/202611260001_livraison_paiements.sql`.
+3. `supabase/migrations/202611280001_paytech.sql`.
+4. `supabase/migrations/202611300001_coordonnees_livreur.sql`.
+5. `supabase/migrations/202611300002_estimation_livraison.sql`.
+6. Facultatif : `supabase/seed-produits.sql` pour les données de démonstration.
+
+Sur une base existante, vérifier quelles migrations sont déjà appliquées et n’exécuter que celles qui manquent. Ne pas relancer aveuglément le schéma initial ou une migration; faire une sauvegarde avant les changements de production. Une base existante peut avoir des tables référencées par des clés étrangères : ne pas supprimer un utilisateur ou une commande avant d’avoir compris ces relations.
+
+Dans **Authentication → URL Configuration**, définir l’URL du site et les URL de redirection autorisées (production HTTPS et URL locale de développement si nécessaire). Vérifier les modèles de confirmation et de récupération de mot de passe. Le SMTP défini dans Supabase Auth est distinct de la clé API Brevo utilisée par les notifications de livraison.
+
+Créer le premier utilisateur admin par l’application, puis attribuer le rôle `admin` depuis l’environnement propriétaire Supabase si le profil le permet :
+
+```sql
+update public.utilisateurs
+set role = 'admin'
+where email = 'votre-email@example.com';
+```
+
+Remplacer l’adresse par celle du compte de confiance. Ne pas ouvrir ce rôle à tous les utilisateurs.
+
+### 11.3 Secrets des fonctions Supabase
+
+Configurer les secrets dans **Supabase → Edge Functions → Secrets** (ou avec la CLI). Les valeurs ne doivent pas apparaître dans Git, le frontend ou les captures partagées.
+
+| Secret | Rôle |
+|---|---|
+| `PAYTECH_API_KEY` | Clé PayTech du compte et environnement utilisés. |
+| `PAYTECH_API_SECRET` | Secret associé à cette clé PayTech. |
+| `PAYTECH_MODE` | `test` pour les essais; `prod` seulement après activation marchande et avec les clés de production. |
+| `SITE_URL` | URL HTTPS publique utilisée pour les redirections du paiement. |
+| `BREVO_API_KEY` | Clé API Brevo autorisée à envoyer des e-mails transactionnels. |
+| `SENEORA_FROM_EMAIL` | Adresse expéditeur vérifiée dans Brevo. |
+| `SENEORA_FROM_NAME` | Nom visible de l’expéditeur; valeur par défaut `SENEORA`. |
+
+Les e-mails d’inscription/confirmation/mot de passe utilisent le SMTP de Supabase Auth. Les e-mails de changement d’état de livraison utilisent la fonction Edge et l’API Brevo; une clé SMTP Brevo n’est pas interchangeable avec `BREVO_API_KEY`. Pour limiter les spams, `SENEORA_FROM_EMAIL` doit utiliser le domaine que SENEORA contrôle et qui est authentifié dans Brevo. Copier les enregistrements DKIM/DMARC demandés dans le DNS chez le fournisseur du domaine; ne pas créer un deuxième enregistrement SPF si le domaine en possède déjà un. Brevo indique que l’authentification améliore les chances d’arrivée en boîte de réception, sans la garantir.
+
+### 11.4 Déployer les fonctions et le site
+
+Associer la CLI au projet Supabase et déployer les fonctions :
+
+```bash
+npx supabase login
+npx supabase link --project-ref <project-ref>
+npx supabase functions deploy paytech-create-checkout --project-ref <project-ref>
+npx supabase functions deploy paytech-ipn --project-ref <project-ref>
+npx supabase functions deploy seneora-notifier-livraison --project-ref <project-ref>
+```
+
+La fonction de création de paiement requiert la session du client. L’IPN doit être accessible au prestataire et valider cryptographiquement chaque notification côté fonction. Après modification d’une fonction, redéployer cette fonction. Ne pas désactiver les contrôles de sécurité pour contourner une erreur JWT.
+
+Sur Vercel, importer le dépôt, garder le répertoire racine `./`, utiliser `npm run build` comme commande de build et `dist` comme répertoire de sortie. La commande d’installation peut être `npm install` ou la détection automatique. Configurer `VITE_SUPABASE_URL` et `VITE_SUPABASE_KEY` pour Preview/Production. Configurer les secrets PayTech et Brevo uniquement dans Supabase, pas dans Vercel frontend. Après déploiement, aligner `SITE_URL` et les redirections Auth sur le domaine HTTPS réellement utilisé.
+
+Après une modification de l’interface, redéployer la branche Git qui contient le changement. Après une modification d’une Edge Function, déployer la fonction Supabase concernée. Un commit sur une branche qui n’est pas reliée à la production ne met pas automatiquement le site public à jour.
+
+### 11.5 Procédure de vérification avant ouverture au public
+
+- Confirmer que les produits, prix, photos, disponibilité, seuil de livraison offerte et zones desservies correspondent aux informations réelles.
+- Tester inscription, confirmation e-mail, connexion et récupération de mot de passe depuis ordinateur et téléphone.
+- Tester un client qui ne doit voir que ses commandes, un second client et le compte admin; examiner les politiques RLS.
+- Tester panier, frais, stock, création de commande, paiements acceptés/refusés/annulés/en attente et répétition de notification en environnement approprié.
+- Confirmer auprès de PayTech l’activation du compte marchand et des clés `prod` avant tout paiement réel; vérifier les encaissements et versements dans l’espace marchand.
+- Tester l’e-mail de livraison et les journaux Brevo/Supabase; vérifier le domaine, les pages légales et les moyens de contact.
+- Garder une procédure d’assistance pour une commande payée mais non confirmée, un remboursement en cours et une livraison retardée.
+
+### 11.6 Dépannage rapide
+
+| Problème | Vérifications initiales |
+|---|---|
+| Confirmation ou réinitialisation e-mail absente | Réglage SMTP Supabase Auth, adresse expéditeur, limite d’envoi, modèle, URL de redirection et journaux Auth. |
+| Erreur JWT / permissions | Session navigateur, horloge, URL/clé du projet Supabase, rôle et politiques RLS; renouveler la session et consulter les journaux. |
+| E-mail de livraison absent ou dans les spams | Pour un refus, vérifier `BREVO_API_KEY`, la permission transactionnelle et les journaux. Pour les spams, authentifier dans Brevo le domaine correspondant à `SENEORA_FROM_EMAIL`, puis contrôler DKIM/DMARC dans les en-têtes Gmail (**Afficher l’original**). Le fournisseur de messagerie du client décide du dossier et de l’onglet; aucun réglage de code ne peut garantir « Principale ». Le client peut marquer le message « Non spam » et ajouter l’expéditeur à ses contacts. |
+| Paiement impossible | Secrets PayTech, `PAYTECH_MODE`, `SITE_URL`, compte marchand et journaux `paytech-create-checkout`. |
+| Paiement en attente après retour navigateur | Ne pas conclure à un échec ni relancer immédiatement; consulter `/mes-commandes`, les IPN et l’historique PayTech. |
+| Postman `Could not send request` | Vérifier Desktop Agent/Postman Desktop et la connectivité; l’absence de réponse ne prouve pas que PayTech n’a pas reçu la requête. Consulter l’historique avant nouvel envoi. |
+| Remboursement « en cours » | Attendre un état final PayTech; ne pas refaire la demande. Marquer remboursé dans SENEORA seulement après confirmation de fin. |
+| Changement non visible sur le site | Vérifier le commit, la branche Vercel, la réussite du build et, pour une fonction, son déploiement Supabase. |
+
+## 12. Conclusion
+
+Le dépôt contient déjà un parcours e-commerce plus avancé qu’un simple catalogue : authentification, commande sécurisée côté base, intégration PayTech, suivi client, gestion de livraison, administration et e-mail de statut. La priorité est maintenant la fiabilité opérationnelle et la validation production (paiement réel, sécurité, stock, remboursements et procédures), puis la gestion complète du catalogue et l’amélioration de la visibilité et de l’expérience d’achat.
