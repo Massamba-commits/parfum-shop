@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Footer from '../composants/Footer'
 import { envoyerMessage } from '../Services/messagesServices'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../supabase'
 import { SENEORA_CONTACT_EMAIL, SENEORA_WHATSAPP_LABEL, SENEORA_WHATSAPP_URL } from '../config/contact'
+
+const MESSAGE_COMMANDE_DEFAUT = 'Bonjour, je vous contacte au sujet de ma commande et des produits commandés.\n\n'
 
 export default function Contact() {
   const [searchParams] = useSearchParams()
@@ -15,12 +17,40 @@ export default function Contact() {
     nom: profile?.nom || '',
     email: user?.email || '',
     sujet: numeroCommande ? 'Commande' : '',
-    message: numeroCommande ? `Bonjour, je vous contacte au sujet de ma commande n° ${numeroCommande}.\n\n` : '',
+    message: numeroCommande ? MESSAGE_COMMANDE_DEFAUT : '',
   }))
   const [envoye, setEnvoye] = useState(false)
   const [loading, setLoading] = useState(false)
   const [erreur, setErreur] = useState('')
   const [erreurNotification, setErreurNotification] = useState('')
+
+  useEffect(() => {
+    const commandeId = Number(numeroCommande)
+    if (!numeroCommande || !Number.isSafeInteger(commandeId) || commandeId <= 0) return
+    let actif = true
+
+    const chargerProduitsCommande = async () => {
+      const { data, error } = await supabase
+        .from('commandes')
+        .select('items')
+        .eq('id', commandeId)
+        .maybeSingle()
+      if (!actif || error || !Array.isArray(data?.items)) return
+
+      const produits = [...new Set(data.items
+        .map((article: { name?: unknown }) => typeof article.name === 'string' ? article.name.trim() : '')
+        .filter(Boolean))]
+      if (!produits.length) return
+
+      const messagePrefill = `Bonjour, je vous contacte au sujet de ma commande ${produits.length === 1 ? '' : 'contenant les articles '}« ${produits.join(', ')} ».\n\n`
+      setForm(current => current.message === MESSAGE_COMMANDE_DEFAUT
+        ? { ...current, message: messagePrefill }
+        : current)
+    }
+
+    void chargerProduitsCommande()
+    return () => { actif = false }
+  }, [numeroCommande])
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
