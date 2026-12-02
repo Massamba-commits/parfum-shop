@@ -19,6 +19,18 @@ const htmlEntities: Record<string, string> = {
 }
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => htmlEntities[character] ?? character)
 
+const hashRateLimitKey = async (secret: string, value: string) => {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+  const digest = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(value))
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (request.method !== 'POST') return respond(405, { error: 'method_not_allowed' })
@@ -35,26 +47,55 @@ Deno.serve(async (request: Request) => {
   if (!authorization?.startsWith('Bearer ')) return respond(401, { error: 'session_required' })
   if (!supabaseUrl || !anonKey || !serviceKey) return respond(503, { error: 'supabase_not_configured' })
 
-  let body: { nom?: unknown; sujet?: unknown; message?: unknown }
+  const token = authorization.slice('Bearer '.length).trim()
+  let body: { nom?: unknown; email?: unknown; sujet?: unknown; message?: unknown }
   try { body = await request.json() } catch { return respond(400, { error: 'invalid_request' }) }
   const nom = typeof body.nom === 'string' ? body.nom.trim() : ''
+  let email = typeof body.email === 'string' ? body.email.trim() : ''
   const sujet = typeof body.sujet === 'string' ? body.sujet.trim().replace(/[\r\n]+/g, ' ').slice(0, 160) : ''
   const contenu = typeof body.message === 'string' ? body.message.trim() : ''
-  if (!nom || nom.length > 120 || !contenu || contenu.length > 5000) {
+  if (!nom || nom.length > 120 || !email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !contenu || contenu.length > 5000) {
     return respond(400, { error: 'invalid_message' })
   }
 
-  const userClient = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: authorization } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
-  const { data: { user }, error: authError } = await userClient.auth.getUser()
-  if (authError || !user?.email) return respond(401, { error: 'invalid_session' })
+  if (token !== anonKey) {
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authorization } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+    const { data: { user }, error: authError } = await userClient.auth.getUser()
+    if (authError || !user?.email) return respond(401, { error: 'invalid_session' })
+    email = user.email
+  }
 
   const serviceClient = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  const clientIp = request.headers.get('cf-connecting-ip')?.trim()
+    || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+  if (!clientIp) {
+    console.error('Client message rejected because the request IP is unavailable')
+    return respond(503, { error: 'rate_limit_unavailable' })
+  }
+
+  const rateLimits = [
+    { key: `ip:${await hashRateLimitKey(serviceKey, `ip:${clientIp}`)}`, limit: 5, windowSeconds: 3600 },
+    { key: `email:${await hashRateLimitKey(serviceKey, `email:${email.toLocaleLowerCase('en-US')}`)}`, limit: 1, windowSeconds: 600 },
+  ]
+  for (const rateLimit of rateLimits) {
+    const { data: allowed, error } = await serviceClient.rpc('seneora_consume_message_rate_limit', {
+      p_bucket_key: rateLimit.key,
+      p_limit: rateLimit.limit,
+      p_window_seconds: rateLimit.windowSeconds,
+    })
+    if (error) {
+      console.error('Could not apply contact message rate limit:', error.message)
+      return respond(503, { error: 'rate_limit_unavailable' })
+    }
+    if (!allowed) return respond(429, { error: 'message_rate_limited' })
+  }
+
   const { data: message, error: insertError } = await serviceClient
     .from('messages')
-    .insert({ nom, email: user.email, sujet, message: contenu, lu: false })
+    .insert({ nom, email, sujet, message: contenu, lu: false })
     .select('id')
     .single()
   if (insertError || !message) {
@@ -63,11 +104,10 @@ Deno.serve(async (request: Request) => {
   }
 
   if (!brevoApiKey || !senderEmail) {
-    console.error('Client message saved but Brevo notification is not configured')
-    return respond(200, { saved: true, emailSent: false })
+    console.error('Client message saved but Brevo email is not configured')
+    return respond(200, { saved: true, emailSent: false, confirmationSent: false })
   }
 
-  const email = user.email
   const subjectEmail = `Nouveau message client · ${sujet || 'Sans sujet'}`
   const textContent = [
     'Nouveau message envoyé depuis l’espace client SENEORA.',
@@ -80,32 +120,64 @@ Deno.serve(async (request: Request) => {
     '',
     `Répondre au client : ${email}`,
   ].join('\n')
-  const mailtoReplyUrl = `mailto:${email}?subject=${encodeURIComponent(`Re: ${sujet || 'Votre message à SENEORA'}`)}&body=${encodeURIComponent(`Bonjour ${nom},\n\nJe reviens vers vous au sujet de votre message.\n\nSENEORA`)}`
-  const htmlContent = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.5"><main style="max-width:600px;margin:auto;padding:18px;background:#fff;border:1px solid #e9e1d9"><p style="margin:0 0 10px;color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA · ESPACE CLIENT</p><h1 style="margin:0 0 12px;color:#4b172b;font-size:19px">Nouveau message client</h1><p style="margin:0"><strong>Nom :</strong> ${escapeHtml(nom)}</p><p style="margin:0"><strong>E-mail :</strong> <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></p><p style="margin:0 0 12px"><strong>Sujet :</strong> ${escapeHtml(sujet || 'Sans sujet')}</p><div style="padding:12px;background:#f8f5f1;white-space:pre-wrap">${escapeHtml(contenu)}</div><p style="margin:14px 0 0"><a href="${escapeHtml(mailtoReplyUrl)}" style="display:inline-block;padding:9px 13px;background:#4b172b;color:#fff;text-decoration:none">Répondre au client</a></p><p style="margin:8px 0 0;color:#827c75;font-size:12px">Le bouton ouvre l’application de messagerie par défaut. Si Gmail est associée aux liens e-mail, la réponse s’ouvrira dans Gmail avec le destinataire, le sujet et le texte préremplis.</p></main></body></html>`
+  const gmailComposeUrl = new URL('https://mail.google.com/mail/')
+  gmailComposeUrl.searchParams.set('view', 'cm')
+  gmailComposeUrl.searchParams.set('fs', '1')
+  gmailComposeUrl.searchParams.set('to', email)
+  gmailComposeUrl.searchParams.set('su', `Re: ${sujet || 'Votre message à SENEORA'}`)
+  gmailComposeUrl.searchParams.set('body', `Bonjour ${nom},\n\nJe reviens vers vous au sujet de votre message.\n\nSENEORA`)
+  const htmlContent = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.5"><main style="max-width:600px;margin:auto;padding:18px;background:#fff;border:1px solid #e9e1d9"><p style="margin:0 0 10px;color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA · ESPACE CLIENT</p><h1 style="margin:0 0 12px;color:#4b172b;font-size:19px">Nouveau message client</h1><p style="margin:0"><strong>Nom :</strong> ${escapeHtml(nom)}</p><p style="margin:0"><strong>E-mail :</strong> <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></p><p style="margin:0 0 12px"><strong>Sujet :</strong> ${escapeHtml(sujet || 'Sans sujet')}</p><div style="padding:12px;background:#f8f5f1;white-space:pre-wrap">${escapeHtml(contenu)}</div><p style="margin:14px 0 0"><a href="${escapeHtml(gmailComposeUrl.toString())}" style="display:inline-block;padding:9px 13px;background:#4b172b;color:#fff;text-decoration:none">Répondre au client</a></p><p style="margin:8px 0 0;color:#827c75;font-size:12px">Le bouton ouvre une réponse préremplie dans Gmail. Vous pouvez aussi répondre depuis votre messagerie.</p></main></body></html>`
 
-  try {
-    const brevoResponse = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: { accept: 'application/json', 'content-type': 'application/json', 'api-key': brevoApiKey },
-      body: JSON.stringify({
-        sender: { email: senderEmail, name: senderName },
-        to: [{ email: recipientEmail, name: 'SENEORA' }],
-        replyTo: { email, name: nom },
-        subject: subjectEmail,
-        textContent,
-        htmlContent,
-      }),
-    })
+  const confirmationSubject = 'Nous avons bien reçu votre message · SENEORA'
+  const confirmationText = [
+    `Bonjour ${nom},`,
+    '',
+    'Nous avons bien reçu votre message et notre équipe vous répondra dès que possible.',
+    sujet ? `Sujet : ${sujet}` : '',
+    '',
+    'Votre message :',
+    contenu,
+    '',
+    'SENEORA',
+  ].filter(Boolean).join('\n')
+  const confirmationHtml = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.6"><main style="max-width:600px;margin:auto;padding:20px;background:#fff;border:1px solid #e9e1d9"><p style="margin:0 0 10px;color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA</p><h1 style="margin:0 0 12px;color:#4b172b;font-size:20px">Message bien reçu</h1><p>Bonjour ${escapeHtml(nom)},</p><p>Nous avons bien reçu votre message et notre équipe vous répondra dès que possible.</p>${sujet ? `<p><strong>Sujet :</strong> ${escapeHtml(sujet)}</p>` : ''}<div style="padding:12px;background:#f8f5f1;white-space:pre-wrap">${escapeHtml(contenu)}</div><p style="margin:16px 0 0">À bientôt,<br />L’équipe SENEORA</p></main></body></html>`
 
-    if (!brevoResponse.ok) {
-      const details = await brevoResponse.text()
-      console.error('Brevo rejected client message notification:', brevoResponse.status, details)
-      return respond(200, { saved: true, emailSent: false })
+  const envoyerEmail = async (libelle: string, payload: Record<string, unknown>) => {
+    try {
+      const brevoResponse = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { accept: 'application/json', 'content-type': 'application/json', 'api-key': brevoApiKey },
+        body: JSON.stringify(payload),
+      })
+      if (!brevoResponse.ok) {
+        console.error(`Brevo rejected ${libelle}:`, brevoResponse.status, await brevoResponse.text())
+        return false
+      }
+      return true
+    } catch (error) {
+      console.error(`${libelle} failed:`, error)
+      return false
     }
-
-    return respond(200, { saved: true, emailSent: true, messageId: message.id })
-  } catch (error) {
-    console.error('Client message notification failed:', error)
-    return respond(200, { saved: true, emailSent: false })
   }
+
+  const [emailSent, confirmationSent] = await Promise.all([
+    envoyerEmail('client message notification', {
+      sender: { email: senderEmail, name: senderName },
+      to: [{ email: recipientEmail, name: 'SENEORA' }],
+      replyTo: { email, name: nom },
+      subject: subjectEmail,
+      textContent,
+      htmlContent,
+    }),
+    envoyerEmail('client message confirmation', {
+      sender: { email: senderEmail, name: senderName },
+      to: [{ email, name: nom }],
+      replyTo: { email: recipientEmail, name: 'SENEORA' },
+      subject: confirmationSubject,
+      textContent: confirmationText,
+      htmlContent: confirmationHtml,
+    }),
+  ])
+
+  return respond(200, { saved: true, emailSent, confirmationSent, messageId: message.id })
 })

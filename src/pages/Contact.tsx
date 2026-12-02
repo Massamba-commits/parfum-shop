@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Footer from '../composants/Footer'
-import { envoyerMessage } from '../Services/messagesServices'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../supabase'
 import { SENEORA_CONTACT_EMAIL, SENEORA_WHATSAPP_LABEL, SENEORA_WHATSAPP_URL } from '../config/contact'
@@ -23,6 +22,7 @@ export default function Contact() {
   const [loading, setLoading] = useState(false)
   const [erreur, setErreur] = useState('')
   const [erreurNotification, setErreurNotification] = useState('')
+  const [messageConfirmation, setMessageConfirmation] = useState('')
 
   useEffect(() => {
     const commandeId = Number(numeroCommande)
@@ -66,27 +66,23 @@ export default function Contact() {
     setLoading(true)
     try {
       setErreurNotification('')
-      if (user) {
-        const { data, error: notificationError } = await supabase.functions.invoke('seneora-notifier-message', {
-          body: {
-            nom: form.nom.trim(),
-            sujet: form.sujet.trim(),
-            message: form.message.trim(),
-          },
-        })
-        if (notificationError) {
-          throw notificationError
-        }
-        if (!data?.saved) throw new Error('message_not_saved')
-        if (!data.emailSent) setErreurNotification("Votre message est bien enregistré, mais l'alerte e-mail à SENEORA n'a pas pu partir. Pour une demande urgente, contactez-nous par WhatsApp.")
-      } else {
-        await envoyerMessage({
-          ...form,
+      const emailContact = user?.email || form.email.trim()
+      const { data, error: notificationError } = await supabase.functions.invoke('seneora-notifier-message', {
+        body: {
           nom: form.nom.trim(),
-          email: form.email.trim(),
+          email: emailContact,
+          sujet: form.sujet.trim(),
           message: form.message.trim(),
-        })
-      }
+        },
+      })
+      if (notificationError) throw notificationError
+      if (!data?.saved) throw new Error('message_not_saved')
+
+      const avertissements = []
+      if (!data.emailSent) avertissements.push("L'alerte e-mail à SENEORA n'a pas pu partir.")
+      if (!data.confirmationSent) avertissements.push("L'accusé de réception n'a pas pu être envoyé.")
+      setErreurNotification(avertissements.join(' '))
+      setMessageConfirmation(data.confirmationSent ? `Un accusé de réception a été envoyé à ${emailContact}.` : '')
 
       setEnvoye(true)
       setForm({ nom: '', email: '', sujet: '', message: '' })
@@ -104,7 +100,7 @@ export default function Contact() {
         <div className="seneora-contact-aside"><p className="seneora-eyebrow">SENEORA PARFUMERIE</p><h2>Un conseil,<br /><em>une question ?</em></h2><p>Décrivez-nous ce que vous recherchez. Notre équipe vous répondra dès que possible.</p><a className="seneora-contact-whatsapp" href={SENEORA_WHATSAPP_URL} target="_blank" rel="noreferrer">Écrire sur WhatsApp · {SENEORA_WHATSAPP_LABEL} ↗</a><a className="seneora-contact-email" href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a><div className="seneora-contact-aside-rule" /><p className="seneora-contact-aside-note">Pour un conseil parfum, indiquez-nous les senteurs que vous aimez et l’occasion.</p><span className="seneora-contact-monogram" aria-hidden="true">S</span></div>
         <div className="seneora-contact-form-wrap">
           {envoye ? (
-            <div className="seneora-contact-success" role="status"><span aria-hidden="true">✓</span><p className="seneora-eyebrow">MESSAGE ENVOYÉ</p><h2>Merci de nous avoir écrit.</h2><p>Votre message est enregistré. {user ? (erreurNotification ? "L'équipe le consultera dans l'administration SENEORA." : "SENEORA a été alerté par e-mail et vous répondra dès que possible.") : "Notre équipe le consultera depuis son espace de gestion et vous répondra dès que possible."}</p>{erreurNotification && <p className="seneora-form-error" role="alert">{erreurNotification}</p>}<button className="seneora-text-link" onClick={() => setEnvoye(false)}>Envoyer un autre message</button></div>
+            <div className="seneora-contact-success" role="status"><span aria-hidden="true">✓</span><p className="seneora-eyebrow">MESSAGE ENVOYÉ</p><h2>Merci de nous avoir écrit.</h2><p>Votre message est enregistré et notre équipe le consultera dans son espace de gestion. {messageConfirmation}</p>{erreurNotification && <p className="seneora-form-error" role="alert">{erreurNotification} Pour une demande urgente, contactez-nous par WhatsApp.</p>}<button className="seneora-text-link" onClick={() => setEnvoye(false)}>Envoyer un autre message</button></div>
           ) : (
             <form className="seneora-contact-form" onSubmit={handleSubmit}>
               <h2>Votre message</h2><p className="seneora-form-hint">Les champs marqués d’un * sont obligatoires.</p>

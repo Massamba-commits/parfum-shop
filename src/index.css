@@ -285,8 +285,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .seneora-admin-message.is-unread { border-left-color: #8b555d; background: #fdfaf8; }
 .seneora-admin-message-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
 .seneora-admin-message-name { display: flex; align-items: center; gap: 8px; margin: 0; color: #4b172b; font: 500 17px 'Playfair Display', Georgia, serif; }
-.seneora-admin-message-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border: 1px solid #4b172b; border-radius: 999px; color: #fff; background: #4b172b; font: 600 10px 'DM Sans', sans-serif; letter-spacing: .01em; text-transform: none; vertical-align: middle; }
-.seneora-admin-message-badge::before { width: 6px; height: 6px; border-radius: 50%; background: #e5c4bd; content: ''; }
+.seneora-admin-message-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border: 1px solid #29241f; border-radius: 999px; color: #fff; background: #29241f; font: 600 10px 'DM Sans', sans-serif; letter-spacing: .01em; text-transform: none; vertical-align: middle; }
+.seneora-admin-message-badge::before { width: 6px; height: 6px; border-radius: 50%; background: #d7c8b3; content: ''; }
 .seneora-admin-message-email { margin: 4px 0 0; color: #827c75; font-size: 11px; }
 .seneora-admin-message-subject { margin: 8px 0 0; color: #8b555d; font-size: 11px; font-weight: 700; }
 .seneora-admin-message-date { flex-shrink: 0; color: #a09a93; font-size: 10px; }
