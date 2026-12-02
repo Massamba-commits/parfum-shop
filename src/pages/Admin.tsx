@@ -40,6 +40,14 @@ interface Livraison {
   date_livraison_estimee: string | null
 }
 
+type BrouillonLivraison = {
+  transporteur: string
+  numero_suivi: string
+  livreur_nom: string
+  livreur_telephone: string
+  date_livraison_estimee: string
+}
+
 export default function Admin() {
   const navigate = useNavigate()
   const { user, profile, isAdmin, deconnexion, loading: authLoading } = useAuth()
@@ -47,6 +55,8 @@ export default function Admin() {
   const [commandes, setCommandes] = useState<Commande[]>([])
   const [messages, setMessages] = useState<Message[]>([])
   const [livraisons, setLivraisons] = useState<Livraison[]>([])
+  const [brouillonsLivraison, setBrouillonsLivraison] = useState<Record<number, BrouillonLivraison>>({})
+  const [informationsLivraisonsConfirmees, setInformationsLivraisonsConfirmees] = useState<Record<number, boolean>>({})
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState('')
   const [erreurAction, setErreurAction] = useState('')
@@ -217,6 +227,65 @@ export default function Admin() {
     } finally {
       setActionEnCours(null)
     }
+  }
+
+  const confirmerInformationsLivraison = async (livraison: Livraison) => {
+    const brouillon = brouillonsLivraison[livraison.id]
+    const informations: BrouillonLivraison = brouillon ?? {
+      transporteur: livraison.transporteur,
+      numero_suivi: livraison.numero_suivi,
+      livreur_nom: livraison.livreur_nom,
+      livreur_telephone: livraison.livreur_telephone,
+      date_livraison_estimee: livraison.date_livraison_estimee || '',
+    }
+
+    setActionEnCours(`livraison-${livraison.id}`)
+    setErreurAction('')
+    try {
+      const { data, error } = await supabase
+        .from('livraisons')
+        .update({
+          ...informations,
+          date_livraison_estimee: informations.date_livraison_estimee || null,
+        })
+        .eq('id', livraison.id)
+        .select('*')
+        .maybeSingle()
+
+      if (error || !data) {
+        setErreurAction('Les informations de livraison n’ont pas pu être enregistrées. Réessaie.')
+        return
+      }
+
+      setLivraisons(prev => prev.map(item => item.id === livraison.id ? data as Livraison : item))
+      setInformationsLivraisonsConfirmees(prev => ({ ...prev, [livraison.id]: true }))
+      setBrouillonsLivraison(prev => {
+        const suivants = { ...prev }
+        delete suivants[livraison.id]
+        return suivants
+      })
+    } catch {
+      setErreurAction('Connexion indisponible. Les informations de livraison n’ont pas été enregistrées.')
+    } finally {
+      setActionEnCours(null)
+    }
+  }
+
+  const modifierBrouillonLivraison = (livraison: Livraison, champ: keyof BrouillonLivraison, valeur: string) => {
+    setInformationsLivraisonsConfirmees(prev => ({ ...prev, [livraison.id]: false }))
+    setBrouillonsLivraison(prev => ({
+      ...prev,
+      [livraison.id]: {
+        ...(prev[livraison.id] ?? {
+          transporteur: livraison.transporteur,
+          numero_suivi: livraison.numero_suivi,
+          livreur_nom: livraison.livreur_nom,
+          livreur_telephone: livraison.livreur_telephone,
+          date_livraison_estimee: livraison.date_livraison_estimee || '',
+        }),
+        [champ]: valeur,
+      },
+    }))
   }
 
   const handleDeconnexion = async () => {
@@ -469,10 +538,14 @@ export default function Admin() {
               <div className="seneora-admin-deliveries">
                 {livraisonsFiltrees.map((l) => (
                   <article className="seneora-admin-delivery" key={l.id}>
-                    <div className="seneora-admin-delivery-heading"><div><p className="seneora-eyebrow">COMMANDE #{l.commande_id}</p><h2>{l.nom_destinataire}</h2><p>{l.telephone} · {l.commune}, {l.region}</p></div><select aria-label={`État de livraison commande ${l.commande_id}`} value={l.statut} disabled={actionEnCours === `livraison-${l.id}`} onChange={(e) => void modifierLivraison(l.id, { statut: e.target.value })}>{['à préparer', 'prête', 'prise en charge', 'en cours', 'livrée', 'échec', 'retournée'].map(s => <option key={s}>{s}</option>)}</select></div>
+                    <div className="seneora-admin-delivery-heading"><div><p className="seneora-eyebrow">COMMANDE #{l.commande_id}</p><h2>{l.nom_destinataire}</h2><p>{l.telephone} · {l.commune}, {l.region}</p></div><select aria-label={`État de livraison commande ${l.commande_id}`} value={l.statut} disabled={actionEnCours === `livraison-${l.id}` || Boolean(brouillonsLivraison[l.id])} onChange={(e) => void modifierLivraison(l.id, { statut: e.target.value })}>{['à préparer', 'prête', 'prise en charge', 'en cours', 'livrée', 'échec', 'retournée'].map(s => <option key={s}>{s}</option>)}</select></div>
                     <p className="seneora-admin-delivery-address">{l.adresse}{l.instructions ? ` · Note : ${l.instructions}` : ''}</p>
                     {/* Le nom et le téléphone identifient le livreur affecté; le transporteur reste l'entreprise ou le service. */}
-                    <div className="seneora-admin-delivery-fields"><label>Transporteur<input defaultValue={l.transporteur} placeholder="Ex. coursier SENEORA" onBlur={(e) => { if (e.target.value !== l.transporteur) void modifierLivraison(l.id, { transporteur: e.target.value }) }} /></label><label>Numéro de suivi<input defaultValue={l.numero_suivi} placeholder="Référence de livraison" onBlur={(e) => { if (e.target.value !== l.numero_suivi) void modifierLivraison(l.id, { numero_suivi: e.target.value }) }} /></label><label>Nom du livreur<input defaultValue={l.livreur_nom} placeholder="Nom du livreur" onBlur={(e) => { if (e.target.value !== l.livreur_nom) void modifierLivraison(l.id, { livreur_nom: e.target.value }) }} /></label><label>Téléphone du livreur<input type="tel" defaultValue={l.livreur_telephone} placeholder="Ex. +221 77 000 00 00" onBlur={(e) => { if (e.target.value !== l.livreur_telephone) void modifierLivraison(l.id, { livreur_telephone: e.target.value }) }} /></label><label>Date estimée de livraison<input type="date" defaultValue={l.date_livraison_estimee || ''} onBlur={(e) => { const date = e.target.value || null; if (date !== l.date_livraison_estimee) void modifierLivraison(l.id, { date_livraison_estimee: date }) }} /></label></div>
+                    <div className="seneora-admin-delivery-fields"><label>Transporteur<input value={brouillonsLivraison[l.id]?.transporteur ?? l.transporteur} placeholder="Ex. coursier SENEORA" onChange={(e) => modifierBrouillonLivraison(l, 'transporteur', e.target.value)} /></label><label>Numéro de suivi<input value={brouillonsLivraison[l.id]?.numero_suivi ?? l.numero_suivi} placeholder="Référence de livraison" onChange={(e) => modifierBrouillonLivraison(l, 'numero_suivi', e.target.value)} /></label><label>Nom du livreur<input value={brouillonsLivraison[l.id]?.livreur_nom ?? l.livreur_nom} placeholder="Nom du livreur" onChange={(e) => modifierBrouillonLivraison(l, 'livreur_nom', e.target.value)} /></label><label>Téléphone du livreur<input type="tel" value={brouillonsLivraison[l.id]?.livreur_telephone ?? l.livreur_telephone} placeholder="Ex. +221 77 000 00 00" onChange={(e) => modifierBrouillonLivraison(l, 'livreur_telephone', e.target.value)} /></label><label>Date estimée de livraison<input type="date" value={brouillonsLivraison[l.id]?.date_livraison_estimee ?? l.date_livraison_estimee ?? ''} onChange={(e) => modifierBrouillonLivraison(l, 'date_livraison_estimee', e.target.value)} /></label></div>
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <button type="button" disabled={actionEnCours === `livraison-${l.id}`} onClick={() => void confirmerInformationsLivraison(l)} className="rounded bg-[#4b172b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#64253d] disabled:cursor-wait disabled:opacity-60">{actionEnCours === `livraison-${l.id}` ? 'Enregistrement…' : informationsLivraisonsConfirmees[l.id] ? 'Informations confirmées ✓' : 'Confirmer les informations'}</button>
+                      <p className="text-xs text-gray-500">Confirme les informations avant de changer le statut : le nom et le téléphone du livreur seront ajoutés à l’e-mail envoyé au client.</p>
+                    </div>
                   </article>
                 ))}
                 {!livraisonsFiltrees.length && <p className="seneora-admin-empty">{livraisons.length ? 'Aucune livraison ne correspond à ces filtres.' : 'Aucune livraison enregistrée.'}</p>}

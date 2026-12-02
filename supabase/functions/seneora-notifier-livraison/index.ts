@@ -82,7 +82,7 @@ Deno.serve(async (request: Request) => {
   const serviceClient = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
   const { data: livraison, error: livraisonError } = await serviceClient
     .from('livraisons')
-    .select('id,commande_id,nom_destinataire,statut,transporteur,numero_suivi,date_livraison_estimee')
+    .select('id,commande_id,nom_destinataire,statut,transporteur,numero_suivi,livreur_nom,livreur_telephone,date_livraison_estimee')
     .eq('id', livraisonId)
     .maybeSingle()
   if (livraisonError || !livraison) return respond(404, { error: 'delivery_not_found' })
@@ -105,22 +105,24 @@ Deno.serve(async (request: Request) => {
   const estimation = livraison.date_livraison_estimee ? formatDate(livraison.date_livraison_estimee) : ''
   const lienSuivi = `${siteUrl}/mes-commandes`
   const nomClient = livraison.nom_destinataire || 'Client SENEORA'
+  const nomLivreur = livraison.livreur_nom?.trim() || ''
+  const telephoneLivreur = livraison.livreur_telephone?.trim() || ''
+  const telephoneLivreurLien = telephoneLivreur.replace(/[^\d+]/g, '')
   const sujet = `Mise à jour de votre livraison · Commande #${livraison.commande_id}`
   const texte = [
-    `Bonjour ${nomClient},`,
-    '',
-    `Le statut de la livraison de votre commande #${livraison.commande_id} a changé : ${statutLisible}.`,
+    `Bonjour ${nomClient}, — commande #${livraison.commande_id}`,
+    `Statut : ${statutLisible}.`,
     estimation ? `Date estimée : ${estimation}.` : '',
     livraison.numero_suivi ? `Numéro de suivi : ${livraison.numero_suivi}.` : '',
     livraison.transporteur ? `Transporteur : ${livraison.transporteur}.` : '',
+    nomLivreur ? `Livreur : ${nomLivreur}.` : '',
+    telephoneLivreur ? `Téléphone du livreur : ${telephoneLivreur}.` : '',
     '',
-    `Consulter ma commande : ${lienSuivi}`,
-    '',
-    'Merci de votre confiance,',
+    `Suivre ma commande : ${lienSuivi}`,
     'SENEORA',
   ].filter(Boolean).join('\n')
 
-  const html = `<!doctype html><html lang="fr"><body style="margin:0;padding:32px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f"><main style="max-width:560px;margin:auto;padding:32px;background:#fff;border:1px solid #e9e1d9"><p style="color:#8b555d;letter-spacing:3px;font-size:12px">SENEORA</p><h1 style="color:#4b172b;font-size:24px">Votre livraison évolue</h1><p>Bonjour ${escapeHtml(nomClient)},</p><p>Le statut de la livraison de votre commande <strong>#${livraison.commande_id}</strong> a changé.</p><p style="padding:16px;background:#f8f5f1"><strong>${escapeHtml(statutLisible)}</strong></p>${estimation ? `<p>Livraison estimée : <strong>${escapeHtml(estimation)}</strong></p>` : ''}${livraison.transporteur ? `<p>Transporteur : ${escapeHtml(livraison.transporteur)}</p>` : ''}${livraison.numero_suivi ? `<p>Numéro de suivi : ${escapeHtml(livraison.numero_suivi)}</p>` : ''}<p style="margin-top:28px"><a href="${escapeHtml(lienSuivi)}" style="display:inline-block;padding:13px 18px;background:#4b172b;color:#fff;text-decoration:none">Voir ma commande</a></p><p style="margin-top:32px;color:#827c75;font-size:12px">Merci de votre confiance,<br>SENEORA</p></main></body></html>`
+  const html = `<!doctype html><html lang="fr"><body style="margin:0;padding:12px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.45"><main style="max-width:520px;margin:auto;padding:16px;background:#fff;border:1px solid #e9e1d9"><p style="margin:0 0 8px;color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA</p><p style="margin:0 0 8px">Bonjour ${escapeHtml(nomClient)} · Commande <strong>#${livraison.commande_id}</strong></p><p style="margin:0 0 8px"><strong>Statut : ${escapeHtml(statutLisible)}</strong></p>${estimation ? `<p style="margin:0">Livraison estimée : ${escapeHtml(estimation)}</p>` : ''}${livraison.numero_suivi ? `<p style="margin:0">Suivi : ${escapeHtml(livraison.numero_suivi)}</p>` : ''}${livraison.transporteur ? `<p style="margin:0">Transporteur : ${escapeHtml(livraison.transporteur)}</p>` : ''}${nomLivreur ? `<p style="margin:0">Livreur : ${escapeHtml(nomLivreur)}</p>` : ''}${telephoneLivreur ? `<p style="margin:0">Téléphone : <a href="tel:${escapeHtml(telephoneLivreurLien)}">${escapeHtml(telephoneLivreur)}</a></p>` : ''}<p style="margin:12px 0 0"><a href="${escapeHtml(lienSuivi)}" style="display:inline-block;padding:9px 13px;background:#4b172b;color:#fff;text-decoration:none">Suivre ma commande</a></p></main></body></html>`
 
   try {
     const brevoResponse = await fetch('https://api.brevo.com/v3/smtp/email', {
