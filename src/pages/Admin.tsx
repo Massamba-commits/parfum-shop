@@ -565,17 +565,17 @@ export default function Admin() {
               <div className="seneora-admin-message-list">
                 {messagesFiltres.map((m) => (
                   <article key={m.id} className={`seneora-admin-message ${m.lu ? '' : 'is-unread'}`}>
-                    <div className="flex items-start justify-between">
+                    <div className="seneora-admin-message-header">
                       <div>
-                        <p className="font-bold text-gray-800">{m.nom}
-                          {!m.lu && <span className="ml-2 bg-pink-500 text-white text-xs px-2 py-0.5 rounded-full">Nouveau</span>}
+                        <p className="seneora-admin-message-name">{m.nom}
+                          {!m.lu && <span className="seneora-admin-message-badge">Nouveau</span>}
                         </p>
-                        <p className="text-gray-400 text-sm">{m.email}</p>
-                        <p className="font-bold text-gray-800">{m.sujet || 'Sans sujet'}</p>
+                        <p className="seneora-admin-message-email">{m.email}</p>
+                        <p className="seneora-admin-message-subject">{m.sujet || 'Sans sujet'}</p>
                       </div>
-                      <p className="text-xs text-gray-400">{new Date(m.date).toLocaleDateString('fr-FR')}</p>
+                      <p className="seneora-admin-message-date">{new Date(m.date).toLocaleDateString('fr-FR')}</p>
                     </div>
-                    <p className="text-gray-600 text-sm mt-3 leading-relaxed">{m.message}</p>
+                    <p className="seneora-admin-message-content">{m.message}</p>
                     {!m.lu && (
                       <button disabled={actionEnCours === `message-${m.id}`} onClick={() => void marquerLu(m.id)}
                         className="mt-3 text-xs text-brown-500 hover:text-brown-700 font-semibold transition">
