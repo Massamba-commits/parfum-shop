@@ -59,20 +59,22 @@ export default function Contact() {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!form.nom.trim() || !form.email.trim() || !form.message.trim()) {
+    const nom = form.nom.trim()
+    const emailContact = (user?.email || form.email).trim()
+    const message = form.message.trim()
+    if (!nom || !emailContact || !message) {
       setErreur('Veuillez remplir les champs obligatoires.')
       return
     }
     setLoading(true)
     try {
       setErreurNotification('')
-      const emailContact = user?.email || form.email.trim()
       const { data, error: notificationError } = await supabase.functions.invoke('seneora-notifier-message', {
         body: {
-          nom: form.nom.trim(),
+          nom,
           email: emailContact,
           sujet: form.sujet.trim(),
-          message: form.message.trim(),
+          message,
         },
       })
       if (notificationError) throw notificationError
