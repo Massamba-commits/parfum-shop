@@ -105,11 +105,11 @@ export default function Login() {
         const destination = searchParams.get('next') === '/panier' ? '/panier' : '/'
         navigate(profil?.role === 'admin' ? '/admin' : destination)
       } else {
-        const confirmationRequise = await inscription(form.email.trim(), form.password, form.nom.trim())
-        if (confirmationRequise) {
+        const sessionAbsente = await inscription(form.email.trim(), form.password, form.nom.trim())
+        if (sessionAbsente) {
           setMode('connexion')
           setEmailConfirmation(form.email.trim())
-          setInformation('Compte créé. Consultez votre boîte e-mail et ouvrez le lien de confirmation avant de vous connecter.')
+          setInformation('Vérifiez votre boîte e-mail et vos courriers indésirables si un lien de confirmation est nécessaire. Si vous avez déjà un compte, connectez-vous ou utilisez « Mot de passe oublié ? ».')
           setForm((current) => ({ ...current, password: '', confirm: '' }))
         } else {
           navigate('/')
@@ -142,7 +142,7 @@ export default function Login() {
     setErreur('')
     try {
       await renvoyerConfirmation(emailConfirmation)
-      setInformation(`Un nouveau lien de confirmation a été envoyé à ${emailConfirmation}.`)
+      setInformation('Demande prise en compte. Si cette adresse nécessite encore une confirmation, vérifiez votre boîte e-mail et vos courriers indésirables. Si elle est déjà confirmée, connectez-vous.')
     } catch (error) {
       setErreur(expliquerErreurEmail(error) ?? "Le lien n'a pas pu être renvoyé. Vérifiez l'adresse et réessayez dans quelques instants.")
     } finally {
@@ -168,7 +168,7 @@ export default function Login() {
             {mode === 'connexion' && <Link to="/reset-password" className="seneora-reset-link">Mot de passe oublié ?</Link>}
             {mode === 'inscription' && <label>Confirmer le mot de passe *<input type="password" name="confirm" value={form.confirm} onChange={handleChange} placeholder="Répétez le mot de passe" autoComplete="new-password" required /></label>}
             {erreur && <p className="seneora-form-error" role="alert">{erreur}</p>}
-            {emailConfirmation && <button className="seneora-confirm-resend" type="button" onClick={() => void handleRenvoyerConfirmation()} disabled={renvoiLoading}>{renvoiLoading ? 'Envoi en cours…' : 'Renvoyer le lien de confirmation'}</button>}
+            {emailConfirmation && <button className="seneora-confirm-resend" type="button" onClick={() => void handleRenvoyerConfirmation()} disabled={renvoiLoading}>{renvoiLoading ? 'Demande en cours…' : 'Demander un lien de confirmation'}</button>}
             <button className="seneora-button seneora-button-dark seneora-auth-submit" type="submit" disabled={loading}>{loading ? 'Veuillez patienter…' : mode === 'connexion' ? 'Se connecter' : 'Créer mon compte'}<span aria-hidden="true">↗</span></button>
           </form>
           <Link to="/" className="seneora-auth-back">← Retour à la boutique</Link>
