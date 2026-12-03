@@ -78,7 +78,7 @@ Deno.serve(async (request: Request) => {
 
   const rateLimits = [
     { key: `ip:${await hashRateLimitKey(serviceKey, `ip:${clientIp}`)}`, limit: 5, windowSeconds: 3600 },
-    { key: `email:${await hashRateLimitKey(serviceKey, `email:${email.toLocaleLowerCase('en-US')}`)}`, limit: 1, windowSeconds: 600 },
+    { key: `email:${await hashRateLimitKey(serviceKey, `email:${email.toLocaleLowerCase('en-US')}`)}`, limit: 2, windowSeconds: 600 },
   ]
   for (const rateLimit of rateLimits) {
     const { data: allowed, error } = await serviceClient.rpc('seneora_consume_message_rate_limit', {
