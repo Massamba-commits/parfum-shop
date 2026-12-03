@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { FunctionsHttpError } from '@supabase/supabase-js'
 import Footer from '../composants/Footer'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../supabase'
@@ -88,8 +89,13 @@ export default function Contact() {
 
       setEnvoye(true)
       setForm({ nom: '', email: '', sujet: '', message: '' })
-    } catch {
-      setErreur("L'envoi du message a échoué. Veuillez réessayer.")
+    } catch (error) {
+      if (error instanceof FunctionsHttpError && error.context.status === 429) {
+        setErreur('Vous avez déjà envoyé un message récemment. Veuillez réessayer dans quelques minutes.')
+      } else {
+        console.error('Échec de l’envoi du message de contact :', error)
+        setErreur("L'envoi du message a échoué. Veuillez réessayer.")
+      }
     } finally {
       setLoading(false)
     }
