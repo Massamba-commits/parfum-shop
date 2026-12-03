@@ -120,13 +120,12 @@ Deno.serve(async (request: Request) => {
     '',
     `Répondre au client : ${email}`,
   ].join('\n')
-  const gmailComposeUrl = new URL('https://mail.google.com/mail/')
-  gmailComposeUrl.searchParams.set('view', 'cm')
-  gmailComposeUrl.searchParams.set('fs', '1')
-  gmailComposeUrl.searchParams.set('to', email)
-  gmailComposeUrl.searchParams.set('su', `Re: ${sujet || 'Votre message à SENEORA'}`)
-  gmailComposeUrl.searchParams.set('body', `Bonjour ${nom},\n\nJe reviens vers vous au sujet de votre message.\n\nSENEORA`)
-  const htmlContent = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.5"><main style="max-width:600px;margin:auto;padding:18px;background:#fff;border:1px solid #e9e1d9"><p style="margin:0 0 10px;color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA · ESPACE CLIENT</p><h1 style="margin:0 0 12px;color:#4b172b;font-size:19px">Nouveau message client</h1><p style="margin:0"><strong>Nom :</strong> ${escapeHtml(nom)}</p><p style="margin:0"><strong>E-mail :</strong> <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></p><p style="margin:0 0 12px"><strong>Sujet :</strong> ${escapeHtml(sujet || 'Sans sujet')}</p><div style="padding:12px;background:#f8f5f1;white-space:pre-wrap">${escapeHtml(contenu)}</div><p style="margin:14px 0 0"><a href="${escapeHtml(gmailComposeUrl.toString())}" style="display:inline-block;padding:9px 13px;background:#4b172b;color:#fff;text-decoration:none">Répondre au client</a></p><p style="margin:8px 0 0;color:#827c75;font-size:12px">Le bouton ouvre une réponse préremplie dans Gmail. Vous pouvez aussi répondre depuis votre messagerie.</p></main></body></html>`
+  const replyMailtoParams = new URLSearchParams({
+    subject: `Re: ${sujet || 'Votre message à SENEORA'}`,
+    body: `Bonjour ${nom},\n\nJe reviens vers vous au sujet de votre message.\n\nSENEORA`,
+  })
+  const replyMailtoUrl = `mailto:${encodeURIComponent(email)}?${replyMailtoParams.toString()}`
+  const htmlContent = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.5"><main style="max-width:600px;margin:auto;padding:18px;background:#fff;border:1px solid #e9e1d9"><p style="margin:0 0 10px;color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA · ESPACE CLIENT</p><h1 style="margin:0 0 12px;color:#4b172b;font-size:19px">Nouveau message client</h1><p style="margin:0"><strong>Nom :</strong> ${escapeHtml(nom)}</p><p style="margin:0"><strong>E-mail :</strong> <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></p><p style="margin:0 0 12px"><strong>Sujet :</strong> ${escapeHtml(sujet || 'Sans sujet')}</p><div style="padding:12px;background:#f8f5f1;white-space:pre-wrap">${escapeHtml(contenu)}</div><p style="margin:14px 0 0"><a href="${escapeHtml(replyMailtoUrl)}" style="display:inline-block;padding:9px 13px;background:#4b172b;color:#fff;text-decoration:none">Répondre au client</a></p><p style="margin:8px 0 0;color:#827c75;font-size:12px">Le bouton ouvre une réponse préremplie dans votre application de messagerie par défaut.</p></main></body></html>`
 
   const confirmationSubject = 'Nous avons bien reçu votre message · SENEORA'
   const confirmationText = [
@@ -178,6 +177,11 @@ Deno.serve(async (request: Request) => {
       htmlContent: confirmationHtml,
     }),
   ])
+
+  console.info('Brevo contact email requests completed', {
+    notificationAccepted: emailSent,
+    confirmationAccepted: confirmationSent,
+  })
 
   return respond(200, { saved: true, emailSent, confirmationSent, messageId: message.id })
 })
