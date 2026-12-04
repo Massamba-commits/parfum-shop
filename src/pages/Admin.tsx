@@ -24,6 +24,16 @@ interface Message {
   lu: boolean
 }
 
+interface NotificationAdmin {
+  id: number
+  commande_id: number
+  type: string
+  titre: string
+  message: string
+  cree_le: string
+  lu: boolean
+}
+
 interface Livraison {
   id: number
   commande_id: number
@@ -66,9 +76,10 @@ function IconeAdmin({ nom }: { nom: IconeIndicateur }) {
 export default function Admin() {
   const navigate = useNavigate()
   const { user, profile, isAdmin, deconnexion, loading: authLoading } = useAuth()
-  const [onglet, setOnglet] = useState<'commandes' | 'livraisons' | 'messages' | 'stats'>('stats')
+  const [onglet, setOnglet] = useState<'commandes' | 'livraisons' | 'messages' | 'notifications' | 'stats'>('stats')
   const [commandes, setCommandes] = useState<Commande[]>([])
   const [messages, setMessages] = useState<Message[]>([])
+  const [notifications, setNotifications] = useState<NotificationAdmin[]>([])
   const [livraisons, setLivraisons] = useState<Livraison[]>([])
   const [brouillonsLivraison, setBrouillonsLivraison] = useState<Record<number, BrouillonLivraison>>({})
   const [informationsLivraisonsConfirmees, setInformationsLivraisonsConfirmees] = useState<Record<number, boolean>>({})
@@ -103,19 +114,21 @@ export default function Admin() {
     const charger = async () => {
       if (!premiereChargeTerminee.current) setLoading(true)
       setErreur('')
-      const [commandesResultat, messagesResultat, livraisonsResultat] = await Promise.all([
+      const [commandesResultat, messagesResultat, livraisonsResultat, notificationsResultat] = await Promise.all([
         supabase.from('commandes').select('*').order('date', { ascending: false }),
         supabase.from('messages').select('*').order('date', { ascending: false }),
         supabase.from('livraisons').select('*').order('cree_le', { ascending: false }),
+        supabase.from('seneora_notifications').select('id,commande_id,type,titre,message,cree_le,lu').order('cree_le', { ascending: false }),
       ])
 
       if (!actif) return
-      if (commandesResultat.error || messagesResultat.error || livraisonsResultat.error) {
+      if (commandesResultat.error || messagesResultat.error || livraisonsResultat.error || notificationsResultat.error) {
         setErreur('Impossible de charger les données. Vérifiez les règles RLS et réessayez.')
       } else {
         setCommandes((commandesResultat.data || []) as Commande[])
         setMessages((messagesResultat.data || []) as Message[])
         setLivraisons((livraisonsResultat.data || []) as Livraison[])
+        setNotifications((notificationsResultat.data || []) as NotificationAdmin[])
       }
       premiereChargeTerminee.current = true
       setLoading(false)
@@ -148,6 +161,11 @@ export default function Admin() {
         event: '*',
         schema: 'public',
         table: 'messages',
+      }, actualiser)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'seneora_notifications',
       }, actualiser)
       .subscribe()
 
@@ -292,6 +310,26 @@ export default function Admin() {
     }
   }
 
+  const marquerNotificationLue = async (id: number) => {
+    setActionEnCours(`notification-${id}`)
+    setErreurAction('')
+    try {
+      const { data, error } = await supabase
+        .from('seneora_notifications')
+        .update({ lu: true })
+        .eq('id', id)
+        .select('id, lu')
+        .maybeSingle()
+
+      if (error || !data) setErreurAction('L’alerte n’a pas pu être marquée comme lue.')
+      else setNotifications((valeurs) => valeurs.map((alerte) => alerte.id === id ? { ...alerte, lu: data.lu } : alerte))
+    } catch {
+      setErreurAction('Connexion indisponible. L’alerte n’a pas été modifiée.')
+    } finally {
+      setActionEnCours(null)
+    }
+  }
+
   const modifierLivraison = async (id: number, changements: Partial<Pick<Livraison, 'statut' | 'transporteur' | 'numero_suivi' | 'livreur_nom' | 'livreur_telephone' | 'date_livraison_estimee'>>) => {
     setActionEnCours(`livraison-${id}`)
     setErreurAction('')
@@ -426,6 +464,7 @@ export default function Admin() {
 
   const totalRevenu = commandes.reduce((acc, c) => acc + (c.payment_status === 'paid' || (!c.payment_status && !['en attente', 'annulée'].includes(c.statut)) ? Number(c.total || 0) : 0), 0)
   const messagesNonLus = messages.filter(m => !m.lu).length
+  const notificationsNonLues = notifications.filter((notification) => !notification.lu).length
   const commandesEnAttente = commandes.filter(c => c.statut === 'en attente').length
   const commandesAnnulees = commandes.filter(c => c.statut === 'annulée').length
 
@@ -492,10 +531,13 @@ export default function Admin() {
 
         {/* ───── ONGLETS ───── */}
         <div className="seneora-admin-tabs" role="tablist" aria-label="Sections du tableau de bord">
-          {(['stats', 'commandes', 'livraisons', 'messages'] as const).map((o) => (
+          {(['stats', 'commandes', 'livraisons', 'notifications', 'messages'] as const).map((o) => (
             <button key={o} onClick={() => setOnglet(o)} aria-selected={onglet === o} role="tab"
               className={onglet === o ? 'is-active' : ''}>
-              {o === 'stats' ? 'Vue générale' : o === 'commandes' ? 'Commandes' : o === 'livraisons' ? `Livraisons${livraisons.length ? ` (${livraisons.length})` : ''}` : 'Messages'}
+              {o === 'stats' ? 'Vue générale' : o === 'commandes' ? 'Commandes' : o === 'livraisons' ? `Livraisons${livraisons.length ? ` (${livraisons.length})` : ''}` : o === 'notifications' ? 'Alertes' : 'Messages'}
+              {o === 'notifications' && notificationsNonLues > 0 && (
+                <span className="seneora-admin-tab-count">{notificationsNonLues}</span>
+              )}
               {o === 'messages' && messagesNonLus > 0 && (
                 <span className="seneora-admin-tab-count">{messagesNonLus}</span>
               )}
@@ -716,6 +758,60 @@ export default function Admin() {
                 )}
               </div>
               </>
+            )}
+
+            {onglet === 'notifications' && (
+              <section aria-label="Alertes de commandes">
+                <p className="seneora-admin-filter-count" aria-live="polite">
+                  {notificationsNonLues} alerte{notificationsNonLues === 1 ? '' : 's'} non lue{notificationsNonLues === 1 ? '' : 's'}
+                </p>
+                <div className="seneora-admin-message-list">
+                  {notifications.map((alerte) => (
+                    <article key={alerte.id} className={`seneora-admin-message ${alerte.lu ? '' : 'is-unread'}`}>
+                      <div className="seneora-admin-message-header">
+                        <div>
+                          <p className="seneora-admin-message-name">
+                            {alerte.titre}
+                            {!alerte.lu && <span className="seneora-admin-message-badge">À traiter</span>}
+                          </p>
+                          <p className="seneora-admin-message-content">{alerte.message}</p>
+                        </div>
+                        <time className="seneora-admin-message-date" dateTime={alerte.cree_le}>
+                          {new Date(alerte.cree_le).toLocaleString('fr-FR')}
+                        </time>
+                      </div>
+                      <div className="seneora-admin-notification-actions">
+                        <button
+                          type="button"
+                          className="seneora-admin-message-action"
+                          onClick={() => {
+                            setRechercheCommandes(String(alerte.commande_id))
+                            setStatutCommandeFiltre('annulée')
+                            setOnglet('commandes')
+                          }}
+                        >
+                          Voir la commande
+                        </button>
+                        {!alerte.lu && (
+                          <button
+                            type="button"
+                            className="seneora-admin-message-action"
+                            disabled={actionEnCours === `notification-${alerte.id}`}
+                            onClick={() => void marquerNotificationLue(alerte.id)}
+                          >
+                            {actionEnCours === `notification-${alerte.id}` ? 'Enregistrement…' : 'Marquer comme lue'}
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                  {notifications.length === 0 && (
+                    <div className="text-center py-16 text-gray-400">
+                      <p>Aucune alerte de commande pour le moment.</p>
+                    </div>
+                  )}
+                </div>
+              </section>
             )}
           </>
         )}
