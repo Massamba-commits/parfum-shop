@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { normaliserTelephoneSenegal } from '../_shared/telephone.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -28,6 +29,10 @@ Deno.serve(async (request) => {
   if (!Array.isArray(body.items) || body.items.length === 0 || !body.livraison) {
     return respond(400, { error: 'delivery_and_items_required' })
   }
+  const telephoneSaisi = typeof body.livraison.telephone === 'string' ? body.livraison.telephone : ''
+  const telephone = normaliserTelephoneSenegal(telephoneSaisi)
+  if (!telephone) return respond(400, { error: 'invalid_delivery_phone' })
+  body.livraison.telephone = telephone
   const paymentMethod = body.paymentMethod || 'paytech'
   if (!['paytech', 'cash_on_delivery', 'mobile_money_on_delivery'].includes(paymentMethod)) {
     return respond(400, { error: 'invalid_payment_method' })

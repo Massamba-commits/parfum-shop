@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { normaliserTelephoneSenegal } from '../_shared/telephone.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -48,12 +49,18 @@ Deno.serve(async (request: Request) => {
   if (!supabaseUrl || !anonKey || !serviceKey) return respond(503, { error: 'supabase_not_configured' })
 
   const token = authorization.slice('Bearer '.length).trim()
-  let body: { nom?: unknown; email?: unknown; sujet?: unknown; message?: unknown }
+  let body: { nom?: unknown; email?: unknown; telephone?: unknown; sujet?: unknown; message?: unknown }
   try { body = await request.json() } catch { return respond(400, { error: 'invalid_request' }) }
   const nom = typeof body.nom === 'string' ? body.nom.trim() : ''
   let email = typeof body.email === 'string' ? body.email.trim() : ''
+  if (body.telephone !== undefined && body.telephone !== null && typeof body.telephone !== 'string') {
+    return respond(400, { error: 'invalid_phone_number' })
+  }
+  const telephoneSaisi = typeof body.telephone === 'string' ? body.telephone.trim() : ''
+  const telephone = telephoneSaisi ? normaliserTelephoneSenegal(telephoneSaisi) : ''
   const sujet = typeof body.sujet === 'string' ? body.sujet.trim().replace(/[\r\n]+/g, ' ').slice(0, 160) : ''
   const contenu = typeof body.message === 'string' ? body.message.trim() : ''
+  if (telephoneSaisi && !telephone) return respond(400, { error: 'invalid_phone_number' })
   if (!nom || nom.length > 120 || !email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !contenu || contenu.length > 5000) {
     return respond(400, { error: 'invalid_message' })
   }
@@ -95,7 +102,7 @@ Deno.serve(async (request: Request) => {
 
   const { data: message, error: insertError } = await serviceClient
     .from('messages')
-    .insert({ nom, email, sujet, message: contenu, lu: false })
+    .insert({ nom, email, telephone: telephone || null, sujet, message: contenu, lu: false })
     .select('id')
     .single()
   if (insertError || !message) {
@@ -114,6 +121,7 @@ Deno.serve(async (request: Request) => {
     '',
     `Nom : ${nom}`,
     `E-mail : ${email}`,
+    telephone ? `Téléphone : ${telephone}` : '',
     `Sujet : ${sujet || 'Sans sujet'}`,
     '',
     contenu,
@@ -125,7 +133,7 @@ Deno.serve(async (request: Request) => {
     body: `Bonjour ${nom},\n\nJe reviens vers vous au sujet de votre message.\n\nSENEORA`,
   })
   const replyMailtoUrl = `mailto:${encodeURIComponent(email)}?${replyMailtoParams.toString()}`
-  const htmlContent = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.5"><main style="max-width:600px;margin:auto;padding:18px;background:#fff;border:1px solid #e9e1d9"><p style="margin:0 0 10px;color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA · ESPACE CLIENT</p><h1 style="margin:0 0 12px;color:#4b172b;font-size:19px">Nouveau message client</h1><p style="margin:0"><strong>Nom :</strong> ${escapeHtml(nom)}</p><p style="margin:0"><strong>E-mail :</strong> <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></p><p style="margin:0 0 12px"><strong>Sujet :</strong> ${escapeHtml(sujet || 'Sans sujet')}</p><div style="padding:12px;background:#f8f5f1;white-space:pre-wrap">${escapeHtml(contenu)}</div><p style="margin:14px 0 0"><a href="${escapeHtml(replyMailtoUrl)}" style="display:inline-block;padding:9px 13px;background:#4b172b;color:#fff;text-decoration:none">Répondre au client</a></p><p style="margin:8px 0 0;color:#827c75;font-size:12px">Le bouton ouvre une réponse préremplie dans votre application de messagerie par défaut.</p></main></body></html>`
+  const htmlContent = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.5"><main style="max-width:600px;margin:auto;padding:18px;background:#fff;border:1px solid #e9e1d9"><p style="margin:0 0 10px;color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA · ESPACE CLIENT</p><h1 style="margin:0 0 12px;color:#4b172b;font-size:19px">Nouveau message client</h1><p style="margin:0"><strong>Nom :</strong> ${escapeHtml(nom)}</p><p style="margin:0"><strong>E-mail :</strong> <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></p>${telephone ? `<p style="margin:0"><strong>Téléphone :</strong> <a href="tel:${escapeHtml(telephone)}">${escapeHtml(telephone)}</a></p>` : ''}<p style="margin:0 0 12px"><strong>Sujet :</strong> ${escapeHtml(sujet || 'Sans sujet')}</p><div style="padding:12px;background:#f8f5f1;white-space:pre-wrap">${escapeHtml(contenu)}</div><p style="margin:14px 0 0"><a href="${escapeHtml(replyMailtoUrl)}" style="display:inline-block;padding:9px 13px;background:#4b172b;color:#fff;text-decoration:none">Répondre au client</a></p><p style="margin:8px 0 0;color:#827c75;font-size:12px">Le bouton ouvre une réponse préremplie dans votre application de messagerie par défaut.</p></main></body></html>`
 
   const confirmationSubject = 'Nous avons bien reçu votre message · SENEORA'
   const confirmationText = [

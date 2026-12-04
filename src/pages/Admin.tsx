@@ -19,6 +19,7 @@ interface Message {
   id: number
   nom: string
   email: string
+  telephone?: string | null
   sujet: string
   message: string
   date: string
@@ -452,7 +453,7 @@ export default function Admin() {
   const messagesFiltres = useMemo(() => {
     const terme = rechercheMessages.trim().toLocaleLowerCase('fr')
     return messages.filter((message) => {
-      const correspondRecherche = !terme || [message.nom, message.email, message.sujet, message.message].some((valeur) => valeur.toLocaleLowerCase('fr').includes(terme))
+      const correspondRecherche = !terme || [message.nom, message.email, message.telephone || '', message.sujet, message.message].some((valeur) => valeur.toLocaleLowerCase('fr').includes(terme))
       const correspondLecture = lectureMessagesFiltre === 'tous' || (lectureMessagesFiltre === 'non-lus' ? !message.lu : message.lu)
       return correspondRecherche && correspondLecture
     })
@@ -723,7 +724,7 @@ export default function Admin() {
             {onglet === 'messages' && (
               <>
               <section className="seneora-admin-filters seneora-admin-filters-messages" aria-label="Filtres des messages">
-                <label className="seneora-admin-filter-search">Rechercher<input type="search" value={rechercheMessages} onChange={(event) => setRechercheMessages(event.target.value)} placeholder="Nom, e-mail, sujet ou message" /></label>
+                <label className="seneora-admin-filter-search">Rechercher<input type="search" value={rechercheMessages} onChange={(event) => setRechercheMessages(event.target.value)} placeholder="Nom, e-mail, téléphone, sujet ou message" /></label>
                 <label>Lecture<select value={lectureMessagesFiltre} onChange={(event) => setLectureMessagesFiltre(event.target.value)}><option value="tous">Tous les messages</option><option value="non-lus">Non lus</option><option value="lus">Déjà lus</option></select></label>
                 <button type="button" className="seneora-admin-filter-reset" onClick={effacerFiltresMessages}>Effacer</button>
               </section>
@@ -737,6 +738,7 @@ export default function Admin() {
                           {!m.lu && <span className="seneora-admin-message-badge">Nouveau</span>}
                         </p>
                         <p className="seneora-admin-message-email">{m.email}</p>
+                        {m.telephone && <p className="seneora-admin-message-email"><a href={`tel:${m.telephone}`}>{m.telephone}</a></p>}
                         <p className="seneora-admin-message-subject">{m.sujet || 'Sans sujet'}</p>
                       </div>
                       <p className="seneora-admin-message-date">{new Date(m.date).toLocaleDateString('fr-FR')}</p>

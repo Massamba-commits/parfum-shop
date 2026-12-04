@@ -5,6 +5,7 @@ import Footer from '../composants/Footer'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../supabase'
 import { SENEORA_CONTACT_EMAIL, SENEORA_WHATSAPP_LABEL, SENEORA_WHATSAPP_URL } from '../config/contact'
+import { normaliserTelephoneSenegal } from '../../supabase/functions/_shared/telephone'
 
 const MESSAGE_COMMANDE_DEFAUT = 'Bonjour, je vous contacte au sujet de ma commande et des produits commandés.\n\n'
 
@@ -16,6 +17,7 @@ export default function Contact() {
   const [form, setForm] = useState(() => ({
     nom: profile?.nom || '',
     email: user?.email || '',
+    telephone: '',
     sujet: numeroCommande ? 'Commande' : '',
     message: numeroCommande ? MESSAGE_COMMANDE_DEFAUT : '',
   }))
@@ -62,7 +64,12 @@ export default function Contact() {
     event.preventDefault()
     const nom = form.nom.trim()
     const emailContact = (user?.email || form.email).trim()
+    const telephone = form.telephone.trim() ? normaliserTelephoneSenegal(form.telephone) : ''
     const message = form.message.trim()
+    if (form.telephone.trim() && !telephone) {
+      setErreur('Saisissez un numéro sénégalais valide : 9 chiffres, avec ou sans +221.')
+      return
+    }
     if (!nom || !emailContact || !message) {
       setErreur('Veuillez remplir les champs obligatoires.')
       return
@@ -74,6 +81,7 @@ export default function Contact() {
         body: {
           nom,
           email: emailContact,
+          telephone,
           sujet: form.sujet.trim(),
           message,
         },
@@ -88,7 +96,7 @@ export default function Contact() {
       setMessageConfirmation(data.confirmationSent ? `Un accusé de réception a été envoyé à ${emailContact}.` : '')
 
       setEnvoye(true)
-      setForm({ nom: '', email: '', sujet: '', message: '' })
+      setForm({ nom: '', email: '', telephone: '', sujet: '', message: '' })
     } catch (error) {
       if (error instanceof FunctionsHttpError && error.context.status === 429) {
         setErreur('Vous avez déjà envoyé un message récemment. Veuillez réessayer dans quelques minutes.')
@@ -114,6 +122,7 @@ export default function Contact() {
               <h2>Votre message</h2><p className="seneora-form-hint">Les champs marqués d’un * sont obligatoires.</p>
               <label>Nom complet *<input type="text" name="nom" value={form.nom} onChange={handleChange} placeholder="Ex. Aminata Diallo" autoComplete="name" required /></label>
               <label>Adresse e-mail *<input type="email" name="email" value={user?.email || form.email} onChange={handleChange} placeholder="vous@exemple.com" autoComplete="email" readOnly={Boolean(user)} required /></label>
+              <label>Téléphone (facultatif)<input type="tel" name="telephone" value={form.telephone} onChange={handleChange} placeholder="Ex. 77 000 00 00 ou +221 77 000 00 00" autoComplete="tel" inputMode="tel" /></label>
               <label>Sujet <select name="sujet" value={form.sujet} onChange={handleChange}><option value="">Choisir un sujet</option><option>Commande</option><option>Conseil parfum</option><option>Disponibilité d’un produit</option><option>Autre</option></select></label>
               <label>Votre message *<textarea name="message" value={form.message} onChange={handleChange} rows={5} placeholder="Comment pouvons-nous vous aider ?" required /></label>
               {erreur && <p className="seneora-form-error" role="alert">{erreur}</p>}
