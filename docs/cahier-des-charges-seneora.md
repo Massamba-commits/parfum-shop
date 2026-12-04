@@ -2,8 +2,8 @@
 
 ## Boutique en ligne de parfums
 
-**Version :** 2.4
-**Date :** 2 décembre 2026
+**Version :** 2.6
+**Date :** 4 décembre 2026
 **Statut :** état du projet et feuille de route
 **Périmètre :** application présente dans le dépôt, schéma SQL, migrations et fonctions Supabase.
 
@@ -26,9 +26,9 @@
 
 ## 1. Résumé du projet
 
-SENEORA est une boutique web de parfums en français, avec prix en FCFA. Le parcours actuel va de la découverte du catalogue à la création d’une commande, au paiement hébergé par PayTech et au suivi de la livraison par le client connecté. L’équipe gère les commandes, les livraisons et les messages depuis un écran d’administration.
+SENEORA est une boutique web de parfums en français, avec prix en FCFA. Le parcours actuel va de la découverte du catalogue à la création d’une commande, avec paiement en ligne PayTech ou règlement en espèces/mobile money à la réception, puis suivi de la livraison par le client connecté. L’équipe gère les commandes, les livraisons et les messages depuis un écran d’administration.
 
-Le frontend est une application React/TypeScript. Supabase fournit l’authentification, PostgreSQL, les règles d’accès aux données et les fonctions Edge. PayTech prend en charge le parcours de paiement; Brevo envoie les notifications e-mail de livraison.
+Le frontend est une application React/TypeScript. Supabase fournit l’authentification, PostgreSQL, les règles d’accès aux données et les fonctions Edge. PayTech prend en charge le paiement en ligne; les paiements à la livraison sont rapprochés manuellement par SENEORA. Brevo envoie les notifications e-mail de livraison.
 
 ### Objectifs
 
@@ -43,8 +43,8 @@ Le frontend est une application React/TypeScript. Supabase fournit l’authentif
 | Acteur | Fonctions |
 |---|---|
 | Visiteur | Consulter l’accueil et le catalogue, rechercher/filtrer les produits, remplir le panier et contacter SENEORA. |
-| Client connecté | Gérer son authentification, créer une commande, payer via PayTech et consulter le statut, le suivi et les renseignements de livraison de ses propres commandes. |
-| Administrateur | Consulter le tableau de bord, traiter les commandes, mettre à jour les informations et statuts de livraison, consulter les messages et les marquer comme lus. |
+| Client connecté | Gérer son authentification, créer une commande, payer en ligne via PayTech ou choisir un règlement en espèces/mobile money à la réception, et consulter le statut, le suivi et les renseignements de livraison de ses propres commandes. |
+| Administrateur | Consulter le tableau de bord, traiter les commandes, confirmer les règlements à la réception, mettre à jour les informations et statuts de livraison, consulter les messages et les marquer comme lus. |
 | Propriétaire / équipe technique | Administrer Supabase, les secrets, les rôles, les produits, le domaine, les fonctions Edge et les déploiements. |
 
 Le rôle utilisateur par défaut est `user`; l’accès admin est réservé au rôle `admin`. La création ou promotion des administrateurs est une opération technique, pas un parcours public.
@@ -66,7 +66,7 @@ Le rôle utilisateur par défaut est `user`; l’accès admin est réservé au r
 | `/contact` | Formulaire de contact enregistré dans Supabase; peut préremplir la référence d’une commande. |
 | `/login` | Inscription/connexion e-mail et mot de passe, confirmation et renvoi de confirmation selon configuration Auth. |
 | `/reset-password` | Demande de récupération et enregistrement d’un nouveau mot de passe via Supabase Auth. |
-| `/mes-commandes` | Espace client authentifié, commandes personnelles, statuts de paiement/livraison, historique d’avancement et détails de livraison. |
+| `/mes-commandes` | Espace client authentifié, commandes personnelles, statuts de paiement/livraison, historique d’avancement et détails de livraison; annulation possible avant prise en charge par le livreur avec e-mails au client et à SENEORA. Un paiement PayTech confirmé nécessite un remboursement manuel. |
 | `/paiement/retour` | Retour navigateur après l’étape PayTech. Le statut final est validé par notification serveur. |
 | `/admin` | Tableau de bord et gestion opérationnelle des commandes, livraisons et messages. |
 
@@ -86,18 +86,18 @@ Une page 404 explicite n’est pas identifiée dans le routage actuel. Les fiche
 
 - Le panier est conservé dans le stockage local du navigateur sous la clé SENEORA.
 - Le client peut modifier les quantités, supprimer des articles et voir le résumé.
-- Le panier présente les étapes panier → livraison → paiement, précise que les coordonnées saisies sont celles du destinataire et explique la redirection vers PayTech.
+- Le panier présente les étapes panier → livraison → paiement, précise que les coordonnées saisies sont celles du destinataire et permet de choisir PayTech en ligne, les espèces à la réception ou le mobile money à la réception.
 - Le nom du profil connecté est proposé par défaut comme destinataire; il reste modifiable.
 - Les champs obligatoires de livraison sont contrôlés avant de préparer le paiement. Le formulaire indique téléphone, région, commune/ville et adresse détaillée; les instructions au livreur restent facultatives.
-- Le panier annonce le montant restant avant la livraison offerte; lorsque le seuil est dépassé, il indique que la livraison est offerte.
+- Les frais affichés sont fixes : 2 000 FCFA dans toute la région de Dakar (Dakar, Pikine, Guédiawaye et Rufisque) et 3 000 FCFA hors de la région de Dakar; aucun seuil de livraison gratuite ne s’applique.
 - Une estimation est affichée avant paiement : Dakar généralement sous 24 h; hors Dakar environ 3 à 7 jours après confirmation. Cette fourchette reste indicative et l’estimation exacte est confirmée par SENEORA.
 - Le récapitulatif reprend les produits, quantités, sous-total, frais et total. Les erreurs des champs de livraison s’affichent près du champ à corriger.
 - Le panier comporte un accès direct à l’assistance WhatsApp.
-- Frais codés actuellement : 2 500 FCFA; gratuité si le sous-total est strictement supérieur à 50 000 FCFA. Cette règle commerciale doit être confirmée avant publication.
+- Les frais sont recalculés par la base selon la région de destination; le navigateur n’est pas la source de vérité.
 - Une session client est nécessaire pour finaliser le parcours.
 - La base revalide les produits, prix et stocks côté serveur; le navigateur n’est pas la source de vérité des montants.
 - La création de commande est effectuée par une fonction SQL transactionnelle. Le traitement du stock et de la commande est centralisé dans la base.
-- L’interface affiche un état explicite lorsque la commande attend encore le paiement; une commande en attente n’est pas présentée comme encaissée.
+- Le paiement PayTech reste en attente jusqu’à confirmation vérifiée par IPN. Une commande payée à la réception porte un statut distinct « à payer à la livraison »; elle n’est pas présentée comme encaissée. L’administration confirme le règlement après la livraison et la vérification auprès du livreur.
 
 ### 3.4 Paiement PayTech
 
@@ -110,7 +110,14 @@ Une page 404 explicite n’est pas identifiée dans le routage actuel. Les fiche
 - Les états et opérations de paiement sont stockés dans les tables prévues par les migrations SQL.
 - Les secrets requis incluent les clés PayTech, `PAYTECH_MODE` et `SITE_URL`.
 
-**Limite de lancement :** l’intégration du code ne signifie pas que le compte est activé pour les encaissements réels. Le compte marchand, les URLs de redirection et IPN, les clés `prod`, le rapprochement financier, les annulations et remboursements doivent être validés avec PayTech avant les ventes publiques. Le mode test ne doit pas servir à encaisser des clients.
+**Limite de lancement :** l’intégration du code ne signifie pas que le compte est activé pour les encaissements réels. Le compte marchand, les URLs de redirection et IPN, les clés `prod`, le rapprochement financier, les annulations et remboursements doivent être validés avec PayTech avant les paiements PayTech en production. Le mode test ne doit pas servir à encaisser des clients. Pour les règlements à la livraison, le livreur remet le paiement (espèces ou mobile money) à SENEORA, qui le rapproche manuellement.
+
+### 3.5 Paiement à la réception
+
+- Au checkout, le client peut choisir les espèces ou le mobile money à la réception au lieu d’un paiement PayTech immédiat.
+- La commande enregistre le mode de paiement et un statut distinct « à payer à la livraison »; elle n’est pas comptabilisée comme encaissée.
+- Le stock est réservé comme pour une commande en ligne. Si l’administration annule une commande non payée à la réception, le stock réservé est restitué.
+- Après que la commande est marquée livrée et que le livreur a remis les fonds (ou confirmé le transfert mobile), l’administrateur confirme manuellement le paiement dans SENEORA.
 
 #### Remboursement PayTech : procédure opérateur actuelle
 
@@ -203,12 +210,13 @@ Les règles RLS sont une frontière de sécurité essentielle : le client ne doi
 | Règle | Valeur actuellement codée ou comportement | Confirmation attendue |
 |---|---|---|
 | Devise | FCFA | Valider si la boutique vise d’autres pays/devises. |
-| Frais livraison | 2 500 FCFA | Valider tarif, zones couvertes et exceptions. |
-| Livraison offerte | Sous-total supérieur à 50 000 FCFA | Confirmer le seuil et préciser strictement supérieur/égal. |
-| Stock | Revalidé au serveur lors de la commande | Définir la durée de réservation et le mécanisme d’annulation/remise en stock. |
-| Paiement | PayTech, en attente de confirmation IPN; remboursement demandé séparément puis marqué manuellement après confirmation | Automatiser le retour de remboursement, définir paiement échoué, délai d’expiration et rapprochement. |
+| Frais livraison | 2 000 FCFA dans toute la région de Dakar; 3 000 FCFA dans les autres régions du Sénégal | Règle confirmée par le propriétaire le 4 décembre 2026; aucun seuil de livraison gratuite. |
+| Paiement client | PayTech en ligne ou espèces/mobile money à la réception | Règle confirmée le 4 décembre 2026; l’administration rapproche manuellement le paiement reçu. |
+| Stock | Réservé au serveur à la commande et restitué lors d’une annulation autorisée avant prise en charge par le livreur | Définir la durée de réservation et traiter les éventuelles captures PayTech tardives après annulation. |
+| Annulation | Le client peut annuler dans `/mes-commandes` et l’admin dans `/admin` jusqu’à la prise en charge; une demande client envoie un e-mail au client et à SENEORA. Pour un paiement PayTech confirmé, le remboursement reste manuel. | Automatiser le remboursement et conserver un historique d’audit des annulations et remboursements. |
+| Paiement | PayTech en ligne (confirmation IPN) ou règlement à la réception (confirmation manuelle); remboursement PayTech marqué manuellement après confirmation dans le compte marchand | Automatiser le retour de remboursement, définir paiement échoué et délai d’expiration; documenter le rapprochement des paiements mobiles encaissés à la livraison. |
 | Livraison | Statut, opérateur, suivi, coordonnées du livreur et estimation saisis en admin | Fixer les délais par zone, la méthode de calcul et la personne responsable des changements. |
-| Notification | E-mail lorsque le statut de livraison change | Décider si ETA, coordonnées, paiement et nouvelle commande déclenchent aussi une notification. |
+| Notification | E-mail lorsque le statut de livraison change et lorsque le client annule; confirmation d’annulation envoyée au client et alerte envoyée à SENEORA | Décider si ETA, coordonnées, paiement et nouvelle commande déclenchent aussi une notification. |
 
 ## 6. Améliorations et ajouts recommandés
 
@@ -218,7 +226,7 @@ Les priorités ci-dessous sont des propositions. Elles ne sont pas présentées 
 
 1. **Recette PayTech production** : confirmer l’activation du compte, clés production, URLs de retour/IPN, signatures et montants; effectuer des scénarios acceptés, refusés, annulés, délai dépassé et notification répétée.
 2. **Rapprochement paiement/commande** : vérifier l’idempotence de l’IPN, empêcher les doubles confirmations, journaliser une référence fournisseur et documenter la conciliation avec les versements réels.
-3. **Annulations, remboursements et stock** : l’admin peut déjà marquer une commande remboursée après traitement PayTech; ajouter une IPN de remboursement authentifiée, un historique d’audit et les transitions autorisées; garantir le comportement du stock et tracer l’opération.
+3. **Annulations, remboursements et stock** : l’annulation client avant prise en charge et la remise en stock sont en place; l’admin peut marquer une commande remboursée après traitement PayTech. Ajouter une IPN de remboursement authentifiée, un historique d’audit et gérer les captures PayTech tardives après annulation.
 4. **Sécurité RLS** : tester les accès avec un visiteur, deux clients différents et un admin; vérifier qu’un client ne peut jamais lire ou changer les données d’un autre.
 5. **E-mails et domaine** : confirmer/récupérer le compte depuis ordinateur et téléphone; utiliser un expéditeur sur un domaine professionnel contrôlé par SENEORA, l’authentifier avec les enregistrements DNS fournis par Brevo (DKIM/DMARC et SPF lorsque requis par la configuration), vérifier les liens, l’URL publique et l’absence de secret dans le frontend. L’expéditeur ne peut pas imposer la boîte principale du destinataire.
 6. **Finalisation des informations légales** : compléter le nom légal et l’adresse postale professionnelle du vendeur, puis faire vérifier les conditions de vente, retours/remboursements et mentions de confidentialité. Les pages d’information sont en place, mais ces éléments doivent être confirmés avant les ventes publiques.
@@ -274,21 +282,25 @@ Les priorités ci-dessous sont des propositions. Elles ne sont pas présentées 
 
 ## 9. Feuille de route étape par étape
 
-### Étape 1 — Fermer les risques de mise en ligne
+### Étape 1 — Recette fonctionnelle et sécurité immédiate
 
-Confirmer les règles commerciales, parcourir les pages publiques, valider Auth et les e-mails, faire la recette des permissions RLS et sauvegarder la base. Garder PayTech en test jusqu’à activation officielle.
+Après la correction de l’envoi des messages, vérifier en production que deux messages de test rapprochés sont enregistrés et que les notifications attendues arrivent. Parcourir ensuite les principaux parcours (inscription, connexion, commande, suivi, contact et administration) sur ordinateur et téléphone. Tester les permissions RLS avec un visiteur, deux comptes clients distincts et un admin; activer les sauvegardes et vérifier qu’une procédure de restauration est documentée.
 
-### Étape 2 — Valider les paiements réels
+### Étape 2 — Confirmer les règles commerciales et les informations légales
 
-Basculer vers les clés production seulement après activation du marchand, valider IPN/signatures/idempotence, montants, cas d’échec et rapprochement; documenter remboursements et traitement manuel.
+Les tarifs et modes de paiement sont confirmés : 2 000 FCFA dans la région de Dakar, 3 000 FCFA ailleurs au Sénégal, sans livraison gratuite; PayTech en ligne ou espèces/mobile money à la réception. Confirmer encore la réservation et la remise en stock, les délais annoncés, puis compléter le nom légal et l’adresse du vendeur et faire vérifier les conditions de vente, retours/remboursements et confidentialité avant l’ouverture publique.
 
-### Étape 3 — Rendre l’administration fiable
+### Étape 3 — Valider les paiements réels
 
-Ajouter audit, transitions contrôlées, indicateurs financiers exacts, outils de recherche et gestion complète des produits/stock; définir alertes et procédures support.
+Garder PayTech en mode test tant que le compte marchand n’est pas officiellement activé. Passer aux clés de production seulement après validation des URLs de retour/IPN, signatures, montants, scénarios acceptés/refusés/annulés, notifications répétées et rapprochement des versements. Tester séparément le choix espèces/mobile money à la réception, l’annulation avant livraison et la confirmation manuelle du règlement. Documenter les remboursements et leur traitement.
 
-### Étape 4 — Améliorer acquisition et expérience
+### Étape 4 — Faciliter l’exploitation quotidienne
 
-Optimiser fiches produits, images, SEO, accessibilité, mobile et performance; décider ensuite des favoris, promotions, avis ou programme fidélité selon les ventes.
+Ajouter la gestion des produits et du stock dans l’administration, avec validations. Prioriser aussi l’historique d’audit, les transitions contrôlées, des indicateurs financiers exacts, les notifications utiles et les outils de recherche.
+
+### Étape 5 — Améliorer acquisition et expérience
+
+Enrichir les fiches produits (contenance, marque, notes olfactives, disponibilité et photos), puis optimiser les images, le SEO, l’accessibilité, l’affichage mobile et la performance. Décider ensuite des favoris, promotions, avis ou programme fidélité selon les retours et les ventes. Ne pas prioriser pour l’instant une application mobile native ou des fonctionnalités marketing complexes.
 
 ## 10. Critères de validation proposés
 
@@ -346,7 +358,9 @@ Pour un projet Supabase neuf, appliquer dans **SQL Editor** dans cet ordre :
 3. `supabase/migrations/202611280001_paytech.sql`.
 4. `supabase/migrations/202611300001_coordonnees_livreur.sql`.
 5. `supabase/migrations/202611300002_estimation_livraison.sql`.
-6. Facultatif : `supabase/seed-produits.sql` pour les données de démonstration.
+6. `supabase/migrations/202612020001_contact_email_rate_limit.sql`.
+7. `supabase/migrations/202612040001_modes_paiement_livraison.sql` — nouveaux modes de paiement, statuts et tarifs par région.
+8. Facultatif : `supabase/seed-produits.sql` pour les données de démonstration.
 
 Sur une base existante, vérifier quelles migrations sont déjà appliquées et n’exécuter que celles qui manquent. Ne pas relancer aveuglément le schéma initial ou une migration; faire une sauvegarde avant les changements de production. Une base existante peut avoir des tables référencées par des clés étrangères : ne pas supprimer un utilisateur ou une commande avant d’avoir compris ces relations.
 
@@ -400,10 +414,10 @@ Après une modification de l’interface, redéployer la branche Git qui contien
 
 ### 11.5 Procédure de vérification avant ouverture au public
 
-- Confirmer que les produits, prix, photos, disponibilité, seuil de livraison offerte et zones desservies correspondent aux informations réelles.
+- Confirmer que les produits, prix, photos, disponibilité, tarifs régionaux de livraison et zones desservies correspondent aux informations réelles.
 - Tester inscription, confirmation e-mail, connexion et récupération de mot de passe depuis ordinateur et téléphone.
 - Tester un client qui ne doit voir que ses commandes, un second client et le compte admin; examiner les politiques RLS.
-- Tester panier, frais, stock, création de commande, paiements acceptés/refusés/annulés/en attente et répétition de notification en environnement approprié.
+- Tester panier, frais (2 000 FCFA à Dakar, 3 000 FCFA ailleurs), stock, création de commande, paiement PayTech et règlements espèces/mobile money à la livraison, annulation et rapprochement.
 - Confirmer auprès de PayTech l’activation du compte marchand et des clés `prod` avant tout paiement réel; vérifier les encaissements et versements dans l’espace marchand.
 - Tester l’e-mail de livraison et les journaux Brevo/Supabase; vérifier le domaine, les pages légales et les moyens de contact.
 - Garder une procédure d’assistance pour une commande payée mais non confirmée, un remboursement en cours et une livraison retardée.

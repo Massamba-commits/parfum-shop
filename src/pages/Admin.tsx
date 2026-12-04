@@ -11,6 +11,7 @@ interface Commande {
   date: string
   items: PanierItem[]
   payment_status?: string
+  payment_method?: string
 }
 
 interface Message {
@@ -48,6 +49,20 @@ type BrouillonLivraison = {
   date_livraison_estimee: string
 }
 
+type IconeIndicateur = 'commandes' | 'attente' | 'annulees' | 'revenu' | 'messages'
+
+function IconeAdmin({ nom }: { nom: IconeIndicateur }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      {nom === 'commandes' && <><path d="M4 8h16l-1 12H5L4 8Z" /><path d="M9 8a3 3 0 0 1 6 0" /></>}
+      {nom === 'attente' && <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>}
+      {nom === 'annulees' && <><circle cx="12" cy="12" r="9" /><path d="m8.5 8.5 7 7" /></>}
+      {nom === 'revenu' && <><path d="M12 2v20" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></>}
+      {nom === 'messages' && <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>}
+    </svg>
+  )
+}
+
 export default function Admin() {
   const navigate = useNavigate()
   const { user, profile, isAdmin, deconnexion, loading: authLoading } = useAuth()
@@ -60,6 +75,7 @@ export default function Admin() {
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState('')
   const [erreurAction, setErreurAction] = useState('')
+  const [messageAction, setMessageAction] = useState('')
   const [actionEnCours, setActionEnCours] = useState<string | null>(null)
   const [tentative, setTentative] = useState(0)
   const [rechercheCommandes, setRechercheCommandes] = useState('')
@@ -145,6 +161,7 @@ export default function Admin() {
   const changerStatut = async (id: number, statut: string) => {
     setActionEnCours(`commande-${id}`)
     setErreurAction('')
+    setMessageAction('')
     try {
       const { error } = await supabase.from('commandes').update({ statut }).eq('id', id)
       if (error) setErreurAction('Le statut de la commande n’a pas pu être modifié.')
@@ -156,9 +173,67 @@ export default function Admin() {
     }
   }
 
+  const annulerCommandeAdmin = async (commande: Commande) => {
+    const livraison = livraisons.find((item) => item.commande_id === commande.id)
+    const peutAnnuler = ['en attente', 'confirmée'].includes(commande.statut)
+      && (!livraison || ['à préparer', 'prête'].includes(livraison.statut))
+    if (!peutAnnuler) return
+
+    const paiementConfirme = ['paid', 'completed'].includes(commande.payment_status || '')
+    const confirmation = window.confirm(
+      paiementConfirme
+        ? `Annuler la commande n° ${commande.id} ? Le paiement PayTech est confirmé : le remboursement devra être traité manuellement.`
+        : `Confirmer l’annulation de la commande n° ${commande.id} ?`,
+    )
+    if (!confirmation) return
+
+    setActionEnCours(`annulation-${commande.id}`)
+    setErreurAction('')
+    setMessageAction('')
+    try {
+      const { data, error } = await supabase.functions.invoke('seneora-annuler-commande', {
+        body: { commandeId: commande.id },
+      })
+      if (error) {
+        const response = (error as { context?: unknown }).context
+        const payload = response instanceof Response
+          ? await response.clone().json().catch(() => null) as { error?: unknown } | null
+          : null
+        setErreurAction(payload?.error === 'cancellation_window_closed'
+          ? 'La commande ne peut plus être annulée : sa livraison a déjà commencé.'
+          : 'La commande n’a pas pu être annulée. Réessayez ou vérifiez son statut.')
+        setTentative((value) => value + 1)
+        return
+      }
+      if (data?.cancelled !== true) {
+        setErreurAction('Cette commande est déjà annulée. Les données vont être actualisées.')
+        setTentative((value) => value + 1)
+        return
+      }
+
+      setCommandes((valeurs) => valeurs.map((item) => item.id === commande.id
+        ? { ...item, statut: 'annulée', payment_status: item.payment_status === 'pending' || item.payment_status === 'due_on_delivery' ? 'cancelled' : item.payment_status }
+        : item))
+      const messageEmail = data.customerEmailSent === true
+        ? 'Le client a été averti par e-mail.'
+        : 'La commande est annulée, mais l’e-mail au client n’a pas été envoyé : contactez-le directement.'
+      const messageRemboursement = data.paymentRequiresManualRefund === true
+        ? ' Le remboursement PayTech reste à traiter manuellement.'
+        : commande.payment_status === 'pending'
+          ? ' Vérifiez également dans PayTech qu’aucun paiement n’a été capturé après l’annulation.'
+          : ''
+      setMessageAction(`${messageEmail}${messageRemboursement}`)
+    } catch {
+      setErreurAction('Connexion indisponible. Actualisez le tableau de bord pour vérifier le statut de la commande.')
+      setTentative((value) => value + 1)
+    } finally {
+      setActionEnCours(null)
+    }
+  }
+
   // À utiliser uniquement après confirmation du remboursement dans PayTech.
   const marquerPaiementRembourse = async (commande: Commande) => {
-    if (commande.payment_status !== 'paid') return
+    if (commande.payment_status !== 'paid' || commande.payment_method !== 'paytech') return
     const confirmation = window.confirm(`Confirmer que le remboursement de la commande #${commande.id} est terminé dans PayTech ?`)
     if (!confirmation) return
 
@@ -171,6 +246,25 @@ export default function Admin() {
         .eq('id', commande.id)
       if (error) setErreurAction('Le paiement n’a pas pu être marqué comme remboursé.')
       else setCommandes(prev => prev.map(c => c.id === commande.id ? { ...c, payment_status: 'refunded' } : c))
+    } catch {
+      setErreurAction('Connexion indisponible. Le paiement n’a pas été modifié.')
+    } finally {
+      setActionEnCours(null)
+    }
+  }
+
+  const marquerPaiementRecu = async (commande: Commande) => {
+    const livraisonTerminee = livraisons.some((livraison) => livraison.commande_id === commande.id && livraison.statut === 'livrée')
+    if (commande.payment_status !== 'due_on_delivery' || !livraisonTerminee) return
+    const confirmation = window.confirm(`Confirmer que la commande #${commande.id} a été livrée et que son paiement a été reçu ?`)
+    if (!confirmation) return
+
+    setActionEnCours(`paiement-recu-${commande.id}`)
+    setErreurAction('')
+    try {
+      const { error } = await supabase.rpc('seneora_confirmer_paiement_reception', { p_commande_id: commande.id })
+      if (error) setErreurAction('Le paiement n’a pas pu être confirmé. Vérifiez que la livraison est terminée et que le règlement a été reçu.')
+      else setCommandes(prev => prev.map(c => c.id === commande.id ? { ...c, payment_status: 'paid' } : c))
     } catch {
       setErreurAction('Connexion indisponible. Le paiement n’a pas été modifié.')
     } finally {
@@ -333,6 +427,7 @@ export default function Admin() {
   const totalRevenu = commandes.reduce((acc, c) => acc + (c.payment_status === 'paid' || (!c.payment_status && !['en attente', 'annulée'].includes(c.statut)) ? Number(c.total || 0) : 0), 0)
   const messagesNonLus = messages.filter(m => !m.lu).length
   const commandesEnAttente = commandes.filter(c => c.statut === 'en attente').length
+  const commandesAnnulees = commandes.filter(c => c.statut === 'annulée').length
 
   const statutCouleur: Record<string, string> = {
     'en attente': 'seneora-status seneora-status-attente',
@@ -376,17 +471,19 @@ export default function Admin() {
 
         {erreur && <div role="alert" className="seneora-admin-alert"><span>{erreur}</span><button onClick={() => setTentative(value => value + 1)}>Réessayer</button></div>}
         {erreurAction && <div role="alert" className="seneora-admin-alert">{erreurAction}</div>}
+        {messageAction && <div role="status" className="seneora-admin-action-success">{messageAction}</div>}
 
         {/* ───── STATS ───── */}
         <div className="seneora-admin-metrics">
           {[
-            { label: 'Commandes', valeur: commandes.length, icon: '01' },
-            { label: 'En attente', valeur: commandesEnAttente, icon: '02' },
-            { label: 'Revenu total', valeur: `${totalRevenu.toLocaleString('fr-FR')} FCFA`, icon: '03' },
-            { label: 'Messages non lus', valeur: messagesNonLus, icon: '04' },
+            { label: 'Commandes', valeur: commandes.length, icon: 'commandes' as const },
+            { label: 'En attente', valeur: commandesEnAttente, icon: 'attente' as const },
+            { label: 'Annulées', valeur: commandesAnnulees, icon: 'annulees' as const },
+            { label: 'Revenu total', valeur: `${totalRevenu.toLocaleString('fr-FR')} FCFA`, icon: 'revenu' as const },
+            { label: 'Messages non lus', valeur: messagesNonLus, icon: 'messages' as const },
           ].map((s) => (
             <div key={s.label} className="seneora-admin-metric">
-              <div className="seneora-admin-metric-index">{s.icon}</div>
+              <div className="seneora-admin-metric-index"><IconeAdmin nom={s.icon} /></div>
               <div className="seneora-admin-metric-value">{s.valeur}</div>
               <div className="seneora-admin-metric-label">{s.label}</div>
             </div>
@@ -465,7 +562,7 @@ export default function Admin() {
               <section className="seneora-admin-filters" aria-label="Filtres des commandes">
                 <label className="seneora-admin-filter-search">Rechercher<input type="search" value={rechercheCommandes} onChange={(event) => setRechercheCommandes(event.target.value)} placeholder="N° commande ou produit" /></label>
                 <label>Statut de commande<select value={statutCommandeFiltre} onChange={(event) => setStatutCommandeFiltre(event.target.value)}><option value="tous">Tous les statuts</option>{['en attente', 'confirmée', 'expédiée', 'livrée', 'annulée'].map((statut) => <option key={statut} value={statut}>{statut}</option>)}</select></label>
-                <label>Paiement<select value={paiementCommandeFiltre} onChange={(event) => setPaiementCommandeFiltre(event.target.value)}><option value="tous">Tous les paiements</option><option value="paid">Payé</option><option value="pending">En attente</option><option value="failed">Échoué</option><option value="cancelled">Annulé</option><option value="refunded">Remboursé</option><option value="untracked">À vérifier</option></select></label>
+                <label>Paiement<select value={paiementCommandeFiltre} onChange={(event) => setPaiementCommandeFiltre(event.target.value)}><option value="tous">Tous les paiements</option><option value="paid">Payé</option><option value="pending">En attente PayTech</option><option value="due_on_delivery">À payer à la livraison</option><option value="failed">Échoué</option><option value="cancelled">Annulé</option><option value="refunded">Remboursé</option><option value="untracked">À vérifier</option></select></label>
                 <label>Du<input type="date" value={dateCommandeDebut} onChange={(event) => setDateCommandeDebut(event.target.value)} /></label>
                 <label>Au<input type="date" value={dateCommandeFin} onChange={(event) => setDateCommandeFin(event.target.value)} /></label>
                 <button type="button" className="seneora-admin-filter-reset" onClick={effacerFiltresCommandes}>Effacer</button>
@@ -475,18 +572,23 @@ export default function Admin() {
                 <table>
                   <thead className="bg-gray-50 border-b border-gray-100">
                     <tr>
-                      {['#ID', 'Articles', 'Total', 'Paiement', 'Date', 'Statut', 'Action'].map((h) => (
+                      {['#ID', 'Articles', 'Total', 'Paiement', 'Mode de paiement', 'Date', 'Statut', 'Action'].map((h) => (
                         <th key={h} className="text-left px-4 py-3 font-semibold text-gray-600">{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {commandesFiltrees.map((c) => (
+                    {commandesFiltrees.map((c) => {
+                      const livraison = livraisons.find((item) => item.commande_id === c.id)
+                      const peutAnnuler = ['en attente', 'confirmée'].includes(c.statut)
+                        && (!livraison || ['à préparer', 'prête'].includes(livraison.statut))
+                      return (
                       <tr key={c.id} className="border-b border-gray-50 hover:bg-gray-50 transition">
                         <td className="px-4 py-3 font-bold text-gray-700">#{c.id}</td>
                         <td className="px-4 py-3 text-gray-500">{c.items?.length || 0} article(s)</td>
                         <td className="px-4 py-3 font-bold text-pink-600">{Number(c.total).toLocaleString('fr-FR')} FCFA</td>
-                        <td className="px-4 py-3">{c.payment_status === 'paid' ? 'Payé' : c.payment_status === 'pending' ? 'En attente' : c.payment_status === 'failed' ? 'Échoué' : c.payment_status === 'cancelled' ? 'Annulé' : c.payment_status === 'refunded' ? 'Remboursé' : 'À vérifier'}</td>
+                        <td className="px-4 py-3">{c.payment_status === 'paid' ? 'Payé' : c.payment_status === 'pending' ? 'En attente PayTech' : c.payment_status === 'due_on_delivery' ? 'À payer à la livraison' : c.payment_status === 'failed' ? 'Échoué' : c.payment_status === 'cancelled' ? 'Annulé' : c.payment_status === 'refunded' ? 'Remboursé' : 'À vérifier'}</td>
+                        <td className="px-4 py-3">{c.payment_method === 'paytech' ? 'PayTech en ligne' : c.payment_method === 'cash_on_delivery' ? 'Espèces à la livraison' : c.payment_method === 'mobile_money_on_delivery' ? 'Mobile money à la livraison' : 'Non renseigné'}</td>
                         <td className="px-4 py-3 text-gray-400">{new Date(c.date).toLocaleDateString('fr-FR')}</td>
                         <td className="px-4 py-3">
                           <span className={`${statutCouleur[c.statut] || 'seneora-status seneora-status-attente'}`}>
@@ -494,14 +596,24 @@ export default function Admin() {
                           </span>
                         </td>
                         <td className="px-4 py-3">
-                          <select value={c.statut} disabled={actionEnCours === `commande-${c.id}`} onChange={(e) => void changerStatut(c.id, e.target.value)}
+                          <select value={c.statut} disabled={actionEnCours === `commande-${c.id}` || c.statut === 'annulée'} onChange={(e) => void changerStatut(c.id, e.target.value)}
                             className="border border-gray-200 text-xs px-2 py-1 rounded-lg focus:outline-none focus:ring-1 focus:ring-pink-300 bg-white">
                             <option>en attente</option>
                             <option>confirmée</option>
                             <option>expédiée</option>
                             <option>livrée</option>
-                            <option>annulée</option>
+                            {c.statut === 'annulée' && <option value="annulée">annulée</option>}
                           </select>
+                          {peutAnnuler && (
+                            <button
+                              type="button"
+                              disabled={actionEnCours !== null}
+                              onClick={() => void annulerCommandeAdmin(c)}
+                              className="seneora-admin-cancel-button"
+                            >
+                              {actionEnCours === `annulation-${c.id}` ? 'Annulation…' : 'Annuler la commande'}
+                            </button>
+                          )}
                           {c.payment_status === 'paid' && (
                             <button
                               type="button"
@@ -512,9 +624,21 @@ export default function Admin() {
                               {actionEnCours === `remboursement-${c.id}` ? 'Mise à jour…' : 'Marquer remboursée'}
                             </button>
                           )}
+                          {c.payment_status === 'due_on_delivery' && (
+                            <button
+                              type="button"
+                              disabled={actionEnCours === `paiement-recu-${c.id}` || !livraisons.some((livraison) => livraison.commande_id === c.id && livraison.statut === 'livrée')}
+                              title={livraisons.some((livraison) => livraison.commande_id === c.id && livraison.statut === 'livrée') ? undefined : 'Confirmez d’abord que la livraison est terminée.'}
+                              onClick={() => void marquerPaiementRecu(c)}
+                              className="mt-2 block rounded border border-emerald-300 px-2 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
+                            >
+                              {actionEnCours === `paiement-recu-${c.id}` ? 'Mise à jour…' : 'Confirmer paiement reçu'}
+                            </button>
+                          )}
                         </td>
                       </tr>
-                    ))}
+                      )
+                    })}
                   </tbody>
                 </table>
                 {commandesFiltrees.length === 0 && (

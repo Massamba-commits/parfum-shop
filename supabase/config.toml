@@ -9,3 +9,6 @@ verify_jwt = true
 
 [functions.seneora-notifier-message]
 verify_jwt = true
+
+[functions.seneora-annuler-commande]
+verify_jwt = true

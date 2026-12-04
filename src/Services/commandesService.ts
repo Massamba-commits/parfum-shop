@@ -20,19 +20,24 @@ export interface DetailsLivraison {
   instructions: string
 }
 
+export type ModePaiement = 'paytech' | 'cash_on_delivery' | 'mobile_money_on_delivery'
+
 export interface CheckoutPaiement {
-  checkoutUrl: string
   commandeId: number
+  checkoutUrl?: string
+  paiementAReception: boolean
 }
 
-export const creerCheckoutPaytech = async (
+export const creerCommande = async (
   commande: Pick<Commande, 'items'>,
   livraison: DetailsLivraison,
+  paymentMethod: ModePaiement,
 ): Promise<CheckoutPaiement> => {
   const { data, error } = await supabase.functions.invoke('paytech-create-checkout', {
     body: {
       items: commande.items.map(({ id, quantite }) => ({ id, quantite })),
       livraison,
+      paymentMethod,
     },
   })
 
@@ -44,10 +49,15 @@ export const creerCheckoutPaytech = async (
     }
     throw error
   }
-  if (!data?.checkoutUrl || !data?.commandeId) {
-    throw new Error('Le lien de paiement n’a pas pu être créé.')
+  if (!data?.commandeId) {
+    throw new Error('La commande n’a pas pu être créée.')
   }
-  return { checkoutUrl: data.checkoutUrl as string, commandeId: Number(data.commandeId) }
+  const checkoutUrl = typeof data.checkoutUrl === 'string' ? data.checkoutUrl : undefined
+  const paiementAReception = data.paiementAReception === true
+  if (paymentMethod === 'paytech' ? !checkoutUrl : !paiementAReception) {
+    throw new Error('La réponse de création de commande est invalide.')
+  }
+  return { checkoutUrl, commandeId: Number(data.commandeId), paiementAReception }
 }
 
 // 📖 Lire toutes les commandes

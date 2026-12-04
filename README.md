@@ -9,14 +9,14 @@ Application web de vente de parfums, en français et en FCFA. Le projet comprend
 - Accueil de marque, catalogue avec recherche, catégories et tri. Les fiches produit présentent les données disponibles (photo, description, catégorie, prix et disponibilité); le panier est sauvegardé dans le navigateur.
 - Inscription, connexion, confirmation d’adresse e-mail et réinitialisation du mot de passe via Supabase Auth.
 - Commande réservée aux clients connectés. Les prix, frais et stocks sont recalculés côté base avant l’enregistrement.
-- Panier guidé en trois étapes (panier, livraison, paiement), avec calcul des frais, indication de livraison offerte, coordonnées du destinataire et nom du profil prérempli.
+- Panier guidé en trois étapes (panier, livraison, paiement), avec frais calculés selon la région, coordonnées du destinataire et nom du profil prérempli.
 - Estimation indicative avant paiement : Dakar généralement sous 24 h; hors Dakar environ 3 à 7 jours. Contact direct disponible par WhatsApp et e-mail.
-- Paiement hébergé PayTech et retour de paiement; la confirmation serveur repose sur l’IPN PayTech.
+- Choix du paiement en ligne hébergé par PayTech ou du règlement à la réception en espèces ou par mobile money; la confirmation en ligne repose sur l’IPN PayTech et le paiement reçu est rapproché par l’administration.
 - Si la confirmation PayTech tarde, la page de retour conseille de consulter ses commandes avant de tenter un nouveau paiement.
-- Espace `/mes-commandes` : le client connecté voit ses propres commandes, leur paiement, l’avancement de la livraison, l’estimation et les coordonnées du livreur renseignées.
+- Espace `/mes-commandes` : le client connecté voit ses propres commandes, leur paiement, l’avancement de la livraison, l’estimation et les coordonnées du livreur renseignées; il peut annuler avant la prise en charge par le livreur, avec e-mails au client et à SENEORA.
 - Contact avec enregistrement du message; depuis une commande, le formulaire peut inclure sa référence. Pour les clients connectés, une Edge Function Brevo envoie aussi une notification à l’adresse de contact SENEORA, avec réponse directe au client.
 - Pages d’informations accessibles depuis le pied de page : livraison, retours/remboursements, conditions de vente et confidentialité.
-- Administration `/admin` : aperçu, commandes, livraisons et messages; filtres par recherche et statut, paiement et dates pour les commandes, recherche/statut pour les livraisons, recherche/lecture pour les messages; mise à jour de statut, transporteur, suivi, livreur et estimation; après confirmation finale dans PayTech, marquage manuel d’un paiement comme remboursé.
+- Administration `/admin` : aperçu, commandes, livraisons et messages; filtres par recherche et statut, paiement et dates pour les commandes, recherche/statut pour les livraisons, recherche/lecture pour les messages; annulation sécurisée avant prise en charge, mise à jour de statut, transporteur, suivi, livreur et estimation; confirmation manuelle du paiement à la réception après livraison et, après confirmation finale dans PayTech, marquage manuel d’un remboursement.
 - Dans l’administration des livraisons, les informations sont enregistrées avec le bouton « Confirmer les informations »; le changement de statut est bloqué tant que les champs modifiés n’ont pas été confirmés. L’e-mail de statut affiche le nom et le téléphone du livreur s’ils sont renseignés.
 - Notification e-mail au client quand le statut de livraison change, envoyée par une fonction Supabase et l’API transactionnelle Brevo.
 
@@ -28,7 +28,7 @@ React 19, TypeScript, Vite, React Router, Tailwind CSS, Supabase (Auth, PostgreS
 
 - Node.js compatible avec la version courante de Vite et npm.
 - Un projet Supabase.
-- Un compte PayTech pour activer les paiements (les essais sont possibles en mode test).
+- Un compte PayTech si vous activez le paiement en ligne (les essais sont possibles en mode test); le paiement à la réception est aussi proposé.
 - Un compte Brevo avec expéditeur vérifié si vous voulez envoyer les notifications de livraison.
 - Supabase CLI pour déployer les Edge Functions.
 
@@ -66,7 +66,9 @@ Pour un projet neuf, ouvrez **SQL Editor** dans Supabase et exécutez dans cet o
 3. `supabase/migrations/202611280001_paytech.sql`.
 4. `supabase/migrations/202611300001_coordonnees_livreur.sql`.
 5. `supabase/migrations/202611300002_estimation_livraison.sql`.
-6. Facultatif : `supabase/seed-produits.sql` pour charger le catalogue de démonstration fourni.
+6. `supabase/migrations/202612020001_contact_email_rate_limit.sql`.
+7. `supabase/migrations/202612040001_modes_paiement_livraison.sql`.
+8. Facultatif : `supabase/seed-produits.sql` pour charger le catalogue de démonstration fourni.
 
 Si le projet contient déjà des tables ou des migrations appliquées, ne relancez pas aveuglément le script d’installation. Vérifiez l’état du schéma et appliquez uniquement les migrations manquantes, une fois chacune. Faites une sauvegarde avant toute modification de la base de production.
 
@@ -116,9 +118,9 @@ Ne désactivez pas la vérification JWT pour les fonctions qui requièrent une s
 
 ## Paiement et livraison
 
-Le panier indique les étapes **Panier → Livraison → Paiement sécurisé**. Le client connecté vérifie ses articles dans le récapitulatif, renseigne le destinataire et son adresse, voit les délais estimatifs (Dakar généralement sous 24 h; hors Dakar environ 3 à 7 jours), puis est redirigé vers PayTech pour choisir un moyen de paiement. Le navigateur demande une session de paiement à `paytech-create-checkout`; la commande et ses montants sont validés côté serveur. PayTech héberge ensuite l’étape de paiement. La fonction `paytech-ipn` traite la confirmation du prestataire, tandis que `/paiement/retour` affiche le résultat de retour au site. Si le résultat reste en attente, la page invite à consulter `/mes-commandes` avant de réessayer. Le retour navigateur seul ne prouve pas le paiement.
+Le panier indique les étapes **Panier → Livraison → Paiement**. Le client connecté renseigne le destinataire, son adresse et choisit PayTech en ligne ou un règlement à la réception (espèces/mobile money). Les frais sont fixes : 2 000 FCFA dans toute la région de Dakar (Dakar, Pikine, Guédiawaye et Rufisque) et 3 000 FCFA hors région de Dakar, sans livraison gratuite selon le montant d’achat. Les montants, frais et stocks sont recalculés côté base. Pour PayTech, le navigateur demande une session à `paytech-create-checkout`, PayTech héberge le paiement et `paytech-ipn` en confirme le résultat; le retour navigateur seul ne prouve pas le paiement. Pour un règlement à la réception, la commande est marquée à payer à la livraison; l’administration confirme le paiement après livraison et vérification de l’encaissement auprès du livreur.
 
-En mode test, n’interprétez pas une transaction comme un encaissement réel et n’utilisez pas le mode test pour des ventes publiques. Les frais de livraison configurés dans le code sont de 2 500 FCFA, gratuits si le sous-total dépasse 50 000 FCFA; confirmez que cette règle correspond toujours à votre offre avant le lancement. L’administration met à jour la livraison, et le client consulte uniquement ses propres commandes après connexion.
+En mode test, n’interprétez pas une transaction comme un encaissement réel et n’utilisez pas le mode test pour des ventes publiques. L’administration met à jour la livraison, confirme les règlements reçus et, pour PayTech, marque un remboursement comme terminé seulement après confirmation dans le compte marchand. Le client consulte uniquement ses propres commandes après connexion.
 
 ## Déploiement sur Vercel
 

@@ -19,22 +19,18 @@ Deno.serve(async (request) => {
   const authorization = request.headers.get('Authorization')
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  const apiKey = Deno.env.get('PAYTECH_API_KEY')
-  const apiSecret = Deno.env.get('PAYTECH_API_SECRET')
-  const siteUrl = Deno.env.get('SITE_URL')?.replace(/\/$/, '')
-  const mode = Deno.env.get('PAYTECH_MODE') ?? 'test'
 
   if (!authorization?.startsWith('Bearer ')) return respond(401, { error: 'session_required' })
-  if (!supabaseUrl || !anonKey || !serviceKey || !apiKey || !apiSecret || !siteUrl) {
-    return respond(503, { error: 'payment_service_not_configured' })
-  }
-  if (mode !== 'test' && mode !== 'prod') return respond(500, { error: 'invalid_payment_mode' })
+  if (!supabaseUrl || !anonKey) return respond(503, { error: 'supabase_not_configured' })
 
-  let body: { items?: Array<{ id: number; quantite: number }>; livraison?: Record<string, string> }
+  let body: { items?: Array<{ id: number; quantite: number }>; livraison?: Record<string, string>; paymentMethod?: string }
   try { body = await request.json() } catch { return respond(400, { error: 'invalid_request' }) }
   if (!Array.isArray(body.items) || body.items.length === 0 || !body.livraison) {
     return respond(400, { error: 'delivery_and_items_required' })
+  }
+  const paymentMethod = body.paymentMethod || 'paytech'
+  if (!['paytech', 'cash_on_delivery', 'mobile_money_on_delivery'].includes(paymentMethod)) {
+    return respond(400, { error: 'invalid_payment_method' })
   }
 
   const userClient = createClient(supabaseUrl, anonKey, {
@@ -44,12 +40,31 @@ Deno.serve(async (request) => {
   const { data: { user }, error: authError } = await userClient.auth.getUser()
   if (authError || !user) return respond(401, { error: 'invalid_session' })
 
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const apiKey = Deno.env.get('PAYTECH_API_KEY')
+  const apiSecret = Deno.env.get('PAYTECH_API_SECRET')
+  const siteUrl = Deno.env.get('SITE_URL')?.replace(/\/$/, '')
+  const mode = Deno.env.get('PAYTECH_MODE') ?? 'test'
+  if (paymentMethod === 'paytech' && (!serviceKey || !apiKey || !apiSecret || !siteUrl)) {
+    return respond(503, { error: 'payment_service_not_configured' })
+  }
+  if (paymentMethod === 'paytech' && mode !== 'test' && mode !== 'prod') {
+    return respond(500, { error: 'invalid_payment_mode' })
+  }
+
   const { data: commande, error: commandeError } = await userClient.rpc('seneora_creer_commande_paiement', {
     p_items: body.items.map(({ id, quantite }) => ({ id, quantite })),
-    p_livraison: body.livraison,
+    p_livraison: { ...body.livraison, mode_paiement: paymentMethod },
   })
   if (commandeError || !commande) return respond(400, { error: 'order_could_not_be_created', detail: commandeError?.message ?? 'unknown_error' })
 
+  if (paymentMethod !== 'paytech') {
+    return respond(200, { commandeId: commande.commande_id, paymentMethod, paiementAReception: true })
+  }
+
+  if (!serviceKey || !apiKey || !apiSecret || !siteUrl) {
+    return respond(503, { error: 'payment_service_not_configured' })
+  }
   const serviceClient = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
   const paymentReference = crypto.randomUUID()
   const amount = Number(commande.montant)

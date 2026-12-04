@@ -188,6 +188,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .seneora-order-button span { font-size: 15px; }
 .seneora-delivery-form { display: grid; gap: 13px; margin: 23px 0 12px; padding-top: 20px; border-top: 1px solid #e8e0d9; }
 .seneora-delivery-form .seneora-eyebrow { margin: 0; }
+.seneora-payment-choice { display: grid; gap: 9px; margin: 0; padding: 12px; border: 1px solid #ded5cd; }
+.seneora-payment-choice legend { padding: 0 5px; color: #665b54; font-size: 10px; }
+.seneora-delivery-form .seneora-payment-choice label { display: flex; align-items: flex-start; gap: 8px; line-height: 1.5; }
+.seneora-delivery-form .seneora-payment-choice input[type="radio"] { flex: 0 0 auto; width: 15px; min-height: 15px; height: 15px; margin: 1px 0 0; padding: 0; accent-color: #4b172b; }
 .seneora-delivery-form label, .seneora-admin-delivery-fields label { display: grid; gap: 6px; color: #665b54; font-size: 10px; }
 .seneora-delivery-form input, .seneora-delivery-form select, .seneora-delivery-form textarea, .seneora-admin-delivery-fields input { width: 100%; min-height: 39px; padding: 9px 10px; border: 1px solid #ded5cd; border-radius: 2px; color: #382d29; background: #fff; font: 11px 'DM Sans', sans-serif; }
 .seneora-delivery-form textarea { resize: vertical; }
@@ -250,9 +254,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .seneora-admin-heading > p:last-child { margin: 12px 0 0; color: #827c75; font-size: 13px; }
 .seneora-admin-alert { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 16px; padding: 14px 17px; border: 1px solid #e8c9c7; color: #793b40; background: #fbefed; font-size: 12px; }
 .seneora-admin-alert button { border: 0; color: inherit; background: none; font-weight: 700; text-decoration: underline; cursor: pointer; }
-.seneora-admin-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 42px; }
+.seneora-admin-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 42px; }
 .seneora-admin-metric { min-height: 150px; padding: 20px; border: 1px solid #e9e1d9; background: #fff; }
-.seneora-admin-metric-index { margin-bottom: 19px; color: #a77a79; font-size: 9px; letter-spacing: .16em; }
+.seneora-admin-metric-index { display: grid; width: 36px; height: 36px; place-items: center; margin-bottom: 15px; border: 1px solid #e5ddd5; color: #4b172b; background: #f7f3ef; }
+.seneora-admin-metric-index svg { width: 18px; height: 18px; }
+.seneora-admin-action-success { margin-bottom: 14px; padding: 12px 15px; border: 1px solid #d5e5d9; color: #315d47; background: #eff6f1; font-size: 12px; line-height: 1.6; }
+.seneora-admin-cancel-button { display: block; margin-top: 8px; padding: 6px 9px; border: 1px solid #b98f8b; color: #793b40; background: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
+.seneora-admin-cancel-button:hover:not(:disabled) { color: #fff; background: #793b40; }
+.seneora-admin-cancel-button:disabled { opacity: .6; cursor: wait; }
 .seneora-admin-metric-value { color: #4b172b; font: 500 clamp(20px, 2.4vw, 28px)/1.2 'Playfair Display', Georgia, serif; overflow-wrap: anywhere; }
 .seneora-admin-metric-label { margin-top: 8px; color: #827c75; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
 .seneora-admin-tabs { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 1px solid #e5ddd5; }
@@ -362,9 +371,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .seneora-tracking-items ul { display: grid; gap: 9px; margin: 14px 0 0; padding: 0; list-style: none; }
 .seneora-tracking-items li { display: flex; justify-content: space-between; gap: 12px; color: #625c55; font-size: 11px; }
 .seneora-tracking-items li strong { color: #4b172b; }
-.seneora-tracking-card-actions { display: flex; justify-content: flex-end; margin-top: 19px; padding-top: 16px; border-top: 1px solid #eee8e2; }
+.seneora-tracking-card-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 19px; padding-top: 16px; border-top: 1px solid #eee8e2; }
 .seneora-tracking-contact-link { display: inline-flex; align-items: center; gap: 12px; color: #4b172b; font-size: 11px; font-weight: 700; text-decoration: none; }
 .seneora-tracking-contact-link:hover { color: #8b555d; text-decoration: underline; text-underline-offset: 4px; }
+.seneora-cancel-order-button { padding: 9px 13px; border: 1px solid #b98f8b; color: #793b40; background: #fff; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.seneora-cancel-order-button:hover:not(:disabled) { color: #fff; background: #793b40; }
+.seneora-cancel-order-button:disabled { opacity: .6; cursor: wait; }
+.seneora-cancel-feedback { flex-basis: 100%; margin: 0; padding: 11px 13px; color: #315d47; background: #eff6f1; font-size: 11px; line-height: 1.6; }
+.seneora-cancel-feedback.is-error { color: #793b40; background: #fbefed; }
 .seneora-tracking-empty { display: grid; justify-items: center; padding: 68px 22px; border: 1px solid #e9e1d9; background: #fff; text-align: center; }
 .seneora-tracking-empty > span { color: #a77a79; font-size: 10px; letter-spacing: .16em; }
 .seneora-tracking-empty h2 { margin: 15px 0 5px; color: #4b172b; font: 500 28px 'Playfair Display', Georgia, serif; }

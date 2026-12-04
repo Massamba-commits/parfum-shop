@@ -12,6 +12,7 @@ interface CommandeClient {
   frais_livraison: number
   statut: string
   payment_status?: string
+  payment_method?: string
   date: string
 }
 
@@ -43,7 +44,14 @@ const etapesLivraison = ['à préparer', 'prête', 'prise en charge', 'en cours'
 
 const libellesPaiement: Record<string, string> = {
   pending: 'En attente', paid: 'Payé', completed: 'Payé', failed: 'Échec',
-  cancelled: 'Annulé', refunded: 'Remboursé', untracked: 'Non renseigné',
+  due_on_delivery: 'À payer à la livraison', cancelled: 'Annulé',
+  refunded: 'Remboursé', untracked: 'Non renseigné',
+}
+
+const libellesModePaiement: Record<string, string> = {
+  paytech: 'En ligne avec PayTech',
+  cash_on_delivery: 'Espèces à la livraison',
+  mobile_money_on_delivery: 'Mobile money à la livraison',
 }
 
 const formaterMontant = (montant: number) => `${Number(montant || 0).toLocaleString('fr-FR')} FCFA`
@@ -71,6 +79,8 @@ export default function SuiviCommandes() {
   const [chargement, setChargement] = useState(true)
   const [erreur, setErreur] = useState('')
   const [tentative, setTentative] = useState(0)
+  const [annulationEnCours, setAnnulationEnCours] = useState<number | null>(null)
+  const [retoursAnnulation, setRetoursAnnulation] = useState<Record<number, { message: string; erreur: boolean }>>({})
 
   useEffect(() => {
     // Les commandes sont privées; renvoyer les visiteurs vers la connexion.
@@ -88,7 +98,7 @@ export default function SuiviCommandes() {
 
       // Les politiques RLS Supabase restreignent ces résultats au client connecté.
       const [commandesResultat, livraisonsResultat] = await Promise.all([
-        supabase.from('commandes').select('id,items,total,frais_livraison,statut,payment_status,date').order('date', { ascending: false }),
+        supabase.from('commandes').select('id,items,total,frais_livraison,statut,payment_status,payment_method,date').order('date', { ascending: false }),
         supabase.from('livraisons').select('id,commande_id,nom_destinataire,telephone,region,commune,adresse,statut,transporteur,numero_suivi,livreur_nom,livreur_telephone,date_livraison_estimee,cree_le,modifie_le,livree_le').order('cree_le', { ascending: false }),
       ])
 
@@ -120,6 +130,82 @@ export default function SuiviCommandes() {
     return () => { actif = false }
   }, [tentative, user])
 
+  const annulerCommande = async (commande: CommandeAvecLivraison) => {
+    const paiementConfirme = ['paid', 'completed'].includes(commande.payment_status || '')
+    const confirmation = window.confirm(
+      paiementConfirme
+        ? `Annuler la commande n° ${commande.id} ? Le paiement PayTech a déjà été confirmé et SENEORA devra traiter le remboursement manuellement.`
+        : `Confirmer l’annulation de la commande n° ${commande.id} ?`,
+    )
+    if (!confirmation) return
+
+    setAnnulationEnCours(commande.id)
+    setRetoursAnnulation((valeurs) => {
+      const reste = { ...valeurs }
+      delete reste[commande.id]
+      return reste
+    })
+    try {
+      const { data, error: appelError } = await supabase.functions.invoke('seneora-annuler-commande', {
+        body: { commandeId: commande.id },
+      })
+      if (appelError) {
+        const response = (appelError as { context?: unknown }).context
+        const payload = response instanceof Response
+          ? await response.clone().json().catch(() => null) as { error?: unknown } | null
+          : null
+        if (payload?.error === 'cancellation_window_closed') {
+          setRetoursAnnulation((valeurs) => ({
+            ...valeurs,
+            [commande.id]: { message: 'Cette commande ne peut plus être annulée car sa livraison a déjà commencé.', erreur: true },
+          }))
+          setTentative((valeur) => valeur + 1)
+          return
+        }
+        throw appelError
+      }
+
+      if (data?.cancelled !== true) {
+        setRetoursAnnulation((valeurs) => ({
+          ...valeurs,
+          [commande.id]: { message: 'Cette commande est déjà annulée. Actualisez le suivi pour voir son statut.', erreur: false },
+        }))
+        setTentative((valeur) => valeur + 1)
+        return
+      }
+
+      setCommandes((valeurs) => valeurs.map((item) => item.id === commande.id
+        ? { ...item, statut: 'annulée', payment_status: item.payment_status === 'pending' || item.payment_status === 'due_on_delivery' ? 'cancelled' : item.payment_status }
+        : item))
+      const clientEmailEnvoye = data.customerEmailSent === true
+      const adminEmailEnvoye = data.adminEmailSent === true
+      const messageEmail = clientEmailEnvoye && adminEmailEnvoye
+        ? 'Un e-mail de confirmation vous a été envoyé et SENEORA a été notifiée.'
+        : clientEmailEnvoye
+          ? 'Votre commande est annulée et vous avez reçu un e-mail, mais SENEORA n’a pas pu être notifiée par e-mail. Contactez-nous pour confirmer.'
+          : adminEmailEnvoye
+            ? 'Votre commande est annulée et SENEORA a été notifiée, mais l’e-mail de confirmation n’a pas pu vous être envoyé.'
+            : 'Votre commande est annulée, mais les e-mails de notification n’ont pas pu être envoyés. Contactez SENEORA pour confirmer.'
+      const messageRemboursement = data.paymentRequiresManualRefund === true
+        ? ' Le remboursement PayTech doit encore être traité manuellement par SENEORA.'
+        : commande.payment_status === 'pending'
+          ? ' Si vous aviez déjà validé le paiement PayTech, contactez SENEORA pour vérifier la transaction.'
+          : ''
+      setRetoursAnnulation((valeurs) => ({
+        ...valeurs,
+        [commande.id]: { message: `${messageEmail}${messageRemboursement}`, erreur: !clientEmailEnvoye || !adminEmailEnvoye },
+      }))
+    } catch {
+      setRetoursAnnulation((valeurs) => ({
+        ...valeurs,
+        [commande.id]: { message: 'Nous n’avons pas pu confirmer l’annulation. Actualisez le suivi avant de réessayer.', erreur: true },
+      }))
+      setTentative((valeur) => valeur + 1)
+    } finally {
+      setAnnulationEnCours(null)
+    }
+  }
+
   if (authLoading || (!user && !erreur)) {
     return <main className="seneora-tracking-page"><p className="seneora-tracking-loading" role="status">Vérification de votre compte…</p></main>
   }
@@ -150,8 +236,11 @@ export default function SuiviCommandes() {
             const articles = Array.isArray(commande.items) ? commande.items : []
             const statutPaiement = commande.payment_status || 'untracked'
             const paiementEnAttente = statutPaiement === 'pending'
+            const paiementAReception = statutPaiement === 'due_on_delivery'
             const paiementConfirme = statutPaiement === 'paid' || statutPaiement === 'completed'
             const paiementEchoue = statutPaiement === 'failed' || statutPaiement === 'cancelled'
+            const peutAnnuler = ['en attente', 'confirmée'].includes(commande.statut)
+              && (!livraison || ['à préparer', 'prête'].includes(livraison.statut))
 
             return (
               <article className="seneora-tracking-card" key={commande.id}>
@@ -163,20 +252,23 @@ export default function SuiviCommandes() {
                 <div className="seneora-tracking-payment">
                   <span>Paiement</span><strong>{libellesPaiement[statutPaiement] || statutPaiement}</strong>
                   <span>Commande</span><strong>{commande.statut || 'En attente'}</strong>
+                  {commande.payment_method && <><span>Mode</span><strong>{libellesModePaiement[commande.payment_method] || commande.payment_method}</strong></>}
                 </div>
 
                 {/* Le statut pending signifie que PayTech n'a pas encore confirmé le paiement. */}
                 {paiementEnAttente && <div className="seneora-tracking-payment-notice is-pending" role="status"><strong>Paiement en attente de confirmation</strong><p>Nous attendons la confirmation de PayTech. Votre commande sera préparée dès que le paiement sera validé. Si vous venez de payer, patientez quelques instants puis actualisez cette page.</p></div>}
-                {paiementConfirme && <div className="seneora-tracking-payment-notice is-paid" role="status"><strong>Paiement confirmé</strong><p>Votre paiement est validé. La boutique peut maintenant préparer votre commande.</p></div>}
-                {paiementEchoue && <div className="seneora-tracking-payment-notice is-failed" role="status"><strong>Paiement non confirmé</strong><p>Cette commande n’a pas été validée. Contactez SENEORA avant de repasser commande afin d’éviter un doublon.</p></div>}
+                {paiementAReception && <div className="seneora-tracking-payment-notice is-pending" role="status"><strong>Règlement à la réception</strong><p>Le total de {formaterMontant(commande.total)} sera à régler au livreur {commande.payment_method === 'cash_on_delivery' ? 'en espèces' : 'par mobile money'} après réception de la commande.</p></div>}
+                {commande.statut === 'annulée' && <div className="seneora-tracking-payment-notice is-failed" role="status"><strong>Commande annulée</strong><p>{paiementConfirme ? 'Le paiement PayTech est toujours enregistré comme payé. SENEORA doit traiter le remboursement manuellement.' : 'Cette commande ne sera pas préparée.'}</p></div>}
+                {commande.statut !== 'annulée' && paiementConfirme && <div className="seneora-tracking-payment-notice is-paid" role="status"><strong>Paiement confirmé</strong><p>{commande.payment_method === 'paytech' ? 'Votre paiement en ligne est validé par PayTech.' : 'SENEORA a confirmé la réception de votre paiement à la livraison.'} La boutique peut maintenant préparer votre commande.</p></div>}
+                {commande.statut !== 'annulée' && paiementEchoue && <div className="seneora-tracking-payment-notice is-failed" role="status"><strong>Paiement non confirmé</strong><p>Cette commande n’a pas été validée. Contactez SENEORA avant de repasser commande afin d’éviter un doublon.</p></div>}
 
                 <section className="seneora-tracking-delivery" aria-label={`Suivi de livraison de la commande ${commande.id}`}>
-                  <div className="seneora-tracking-section-title"><div><p className="seneora-eyebrow">LIVRAISON</p><h3>{livraison?.statut || 'En attente de préparation'}</h3></div>
-                    {livraison?.livree_le && <time dateTime={livraison.livree_le}>Livrée le {formaterDate(livraison.livree_le)}</time>}
+                  <div className="seneora-tracking-section-title"><div><p className="seneora-eyebrow">LIVRAISON</p><h3>{commande.statut === 'annulée' ? 'Commande annulée' : livraison?.statut || 'En attente de préparation'}</h3></div>
+                    {livraison?.livree_le && commande.statut !== 'annulée' && <time dateTime={livraison.livree_le}>Livrée le {formaterDate(livraison.livree_le)}</time>}
                   </div>
-                  {livraison?.date_livraison_estimee && <p className="seneora-tracking-estimate">Livraison estimée le <strong>{formaterDateEstimee(livraison.date_livraison_estimee)}</strong></p>}
+                  {livraison?.date_livraison_estimee && commande.statut !== 'annulée' && <p className="seneora-tracking-estimate">Livraison estimée le <strong>{formaterDateEstimee(livraison.date_livraison_estimee)}</strong></p>}
 
-                  {livraison ? <>
+                  {commande.statut === 'annulée' ? <p className="seneora-tracking-special-status">Le suivi de livraison est terminé pour cette commande.</p> : livraison ? <>
                     {/* La progression met en évidence les étapes déjà franchies et l'étape en cours. */}
                     {statutSpecial ? <p className="seneora-tracking-special-status">{livraison.statut === 'échec' ? 'La livraison a rencontré un problème. Contactez-nous pour obtenir de l’aide.' : 'Le colis est en retour vers la boutique. Contactez-nous pour connaître la suite.'}</p> : (
                       <ol className="seneora-tracking-steps">
@@ -204,6 +296,8 @@ export default function SuiviCommandes() {
 
                 {/* Le lien prépare le formulaire de contact avec la référence de cette commande. */}
                 <div className="seneora-tracking-card-actions">
+                  {retoursAnnulation[commande.id] && <p className={retoursAnnulation[commande.id].erreur ? 'seneora-cancel-feedback is-error' : 'seneora-cancel-feedback'} role={retoursAnnulation[commande.id].erreur ? 'alert' : 'status'}>{retoursAnnulation[commande.id].message}</p>}
+                  {peutAnnuler && <button className="seneora-cancel-order-button" type="button" disabled={annulationEnCours !== null} onClick={() => void annulerCommande(commande)}>{annulationEnCours === commande.id ? 'Annulation en cours…' : 'Annuler cette commande'}</button>}
                   <Link className="seneora-tracking-contact-link" to={`/contact?commande=${commande.id}`}>
                     Une question sur cette commande ? Contacter SENEORA <span aria-hidden="true">↗</span>
                   </Link>

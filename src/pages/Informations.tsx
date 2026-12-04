@@ -48,9 +48,11 @@ export default function Informations() {
         <p><strong>Hors Dakar :</strong> comptez environ 3 à 7 jours. Le délai exact dépend de la destination et sera confirmé par SENEORA après traitement de la commande.</p>
         <p>Ces délais sont indicatifs. Les 14 régions du Sénégal sont proposées dans le formulaire; si l’adresse est difficile d’accès, contactez-nous avant de payer pour vérifier la desserte.</p>
         <h2>Frais de livraison</h2>
-        <p>Les frais sont de <strong>2 500 FCFA</strong>. Ils sont offerts lorsque le sous-total des articles dépasse <strong>50 000 FCFA</strong>. Le récapitulatif du panier affiche le montant final avant la redirection vers PayTech.</p>
+        <p>Les frais sont fixes : <strong>2 000 FCFA dans toute la région de Dakar</strong> (Dakar, Pikine, Guédiawaye et Rufisque) et <strong>3 000 FCFA dans les autres régions du Sénégal</strong>. Aucun seuil de livraison gratuite ne s’applique.</p>
+        <h2>Modes de paiement</h2>
+        <p>Vous pouvez payer en ligne par PayTech au moment de la commande, ou choisir de régler le livreur après réception, en espèces ou par mobile money. Pour un paiement à la livraison, le règlement est confirmé par SENEORA après vérification.</p>
         <h2>Suivre une commande</h2>
-        <p>Après paiement confirmé, connectez-vous à votre compte et ouvrez <Link to="/mes-commandes">Mes commandes</Link>. Vous y retrouverez l’avancement et les informations de livraison renseignées par SENEORA.</p>
+        <p>Connectez-vous à votre compte et ouvrez <Link to="/mes-commandes">Mes commandes</Link>. Vous y retrouverez l’avancement, le mode de paiement, le statut du règlement et les informations de livraison renseignées par SENEORA. Vous pouvez annuler une commande depuis cette page tant qu’elle n’a pas été prise en charge par le livreur.</p>
         <WhatsAppLink>Nous contacter sur WhatsApp au {SENEORA_WHATSAPP_LABEL}</WhatsAppLink>
         <p>Vous pouvez aussi nous écrire à <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</p>
       </section>}
@@ -70,9 +72,10 @@ export default function Informations() {
       {valideSection === 'conditions' && <section className="seneora-info-content">
         <h2>Commande et paiement</h2>
         <p>Les prix et totaux sont indiqués en FCFA. Les frais de livraison apparaissent dans le panier avant paiement. Les stocks et montants sont revérifiés par le serveur au moment de la création de la commande.</p>
-        <p>Le paiement est réalisé sur la page sécurisée PayTech. Une commande n’est considérée comme payée qu’après confirmation vérifiée par PayTech; le simple retour du navigateur ne suffit pas.</p>
+        <p>Le client choisit entre le paiement en ligne via PayTech et le paiement à la réception en espèces ou par mobile money. Une commande PayTech n’est considérée comme payée qu’après confirmation vérifiée par PayTech; le simple retour du navigateur ne suffit pas. Pour un paiement à la livraison, SENEORA confirme le règlement après vérification auprès du livreur.</p>
+        <p>Les frais sont de 2 000 FCFA dans la région de Dakar et de 3 000 FCFA dans les autres régions du Sénégal; aucun seuil de gratuité ne s’applique.</p>
         <h2>Livraison et service après-vente</h2>
-        <p>Les délais, frais et modalités de suivi sont détaillés dans notre page <Link to="/informations/livraison">Livraison</Link>. Pour une annulation avant expédition ou toute question, contactez SENEORA avec la référence de commande.</p>
+        <p>Les délais, frais et modalités de suivi sont détaillés dans notre page <Link to="/informations/livraison">Livraison</Link>. Une commande peut être annulée depuis <Link to="/mes-commandes">Mes commandes</Link> avant sa prise en charge par le livreur. Si PayTech a déjà confirmé le paiement, SENEORA devra traiter le remboursement manuellement et vous en informera par e-mail.</p>
         <p>Les demandes de retour et de remboursement sont expliquées dans <Link to="/informations/retours">Retours et remboursements</Link>.</p>
         <WhatsAppLink>Contacter SENEORA sur WhatsApp au {SENEORA_WHATSAPP_LABEL}</WhatsAppLink>
         <p>Adresse e-mail de contact : <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</p>

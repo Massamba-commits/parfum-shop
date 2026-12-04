@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { usePanier } from '../context/usePanier'
-import { creerCheckoutPaytech } from '../Services/commandesService'
-import type { DetailsLivraison } from '../Services/commandesService'
+import { creerCommande } from '../Services/commandesService'
+import type { DetailsLivraison, ModePaiement } from '../Services/commandesService'
 import Footer from '../composants/Footer'
 import { useAuth } from '../context/useAuth'
 import { SENEORA_WHATSAPP_URL } from '../config/contact'
@@ -15,11 +15,13 @@ export default function Panier() {
   const { items, retirerDuPanier, modifierQuantite, viderPanier, totalArticles, totalPrix } = usePanier()
   const [loading, setLoading] = useState(false)
   const [erreurCommande, setErreurCommande] = useState('')
+  const [commandeEnregistree, setCommandeEnregistree] = useState<number | null>(null)
   const [erreursLivraison, setErreursLivraison] = useState<Partial<Record<keyof DetailsLivraison, string>>>({})
   const [livraison, setLivraison] = useState<DetailsLivraison>({ nom: '', telephone: '', region: '', commune: '', adresse: '', instructions: '' })
+  const [modePaiement, setModePaiement] = useState<ModePaiement>('paytech')
 
-  const fraisLivraison = totalPrix > 50000 ? 0 : 2500
-  const totalFinal = totalPrix + fraisLivraison
+  const fraisLivraison = livraison.region ? livraison.region === 'Dakar' ? 2000 : 3000 : null
+  const totalFinal = totalPrix + (fraisLivraison ?? 0)
 
   const modifierLivraison = (champ: keyof DetailsLivraison, valeur: string) => {
     setLivraison((current) => ({ ...current, [champ]: valeur }))
@@ -47,7 +49,13 @@ export default function Panier() {
     }
     setLoading(true)
     try {
-      const checkout = await creerCheckoutPaytech({ items }, livraisonFinale)
+      const checkout = await creerCommande({ items }, livraisonFinale, modePaiement)
+      if (checkout.paiementAReception) {
+        setCommandeEnregistree(checkout.commandeId)
+        viderPanier()
+        return
+      }
+      if (!checkout.checkoutUrl) throw new Error('payment_checkout_url_missing')
       sessionStorage.setItem('seneora_commande_en_cours', String(checkout.commandeId))
       window.location.assign(checkout.checkoutUrl)
     } catch (error) {
@@ -74,7 +82,9 @@ export default function Panier() {
     return (
       <main className="seneora-page seneora-cart-page">
         <section className="seneora-cart-heading"><p className="seneora-eyebrow">VOTRE SÉLECTION</p><h1>Le panier</h1><p>Les parfums que vous aimez, réunis au même endroit.</p></section>
-        <section className="seneora-cart-state seneora-cart-empty"><span className="seneora-cart-empty-icon" aria-hidden="true">○</span><h2>Votre panier est encore vide.</h2><p>Explorez la collection et ajoutez vos fragrances préférées.</p><button className="seneora-button seneora-button-dark" onClick={() => navigate('/products')}>Découvrir la boutique <span aria-hidden="true">↗</span></button></section>
+        {commandeEnregistree
+          ? <section className="seneora-cart-state" role="status"><p className="seneora-eyebrow">COMMANDE ENREGISTRÉE · N° {commandeEnregistree}</p><h2>Merci pour votre commande.</h2><p>Le règlement est à effectuer à la réception, en espèces ou par mobile money. SENEORA confirmera le paiement après vérification.</p><Link className="seneora-button seneora-button-dark" to="/mes-commandes">Suivre ma commande <span aria-hidden="true">↗</span></Link></section>
+          : <section className="seneora-cart-state seneora-cart-empty"><span className="seneora-cart-empty-icon" aria-hidden="true">○</span><h2>Votre panier est encore vide.</h2><p>Explorez la collection et ajoutez vos fragrances préférées.</p><button className="seneora-button seneora-button-dark" onClick={() => navigate('/products')}>Découvrir la boutique <span aria-hidden="true">↗</span></button></section>}
         <Footer />
       </main>
     )
@@ -108,10 +118,9 @@ export default function Panier() {
           <div className="seneora-summary-products" aria-label="Détail des articles">
             {items.map((item) => <div key={item.id}><span>{item.quantite} × {item.name}</span><strong>{prix(item.price * item.quantite)}</strong></div>)}
           </div>
-          <div className="seneora-summary-lines"><div><span>Sous-total</span><strong>{prix(totalPrix)}</strong></div><div><span>Livraison</span><strong>{fraisLivraison === 0 ? 'Offerte' : prix(fraisLivraison)}</strong></div></div>
-          {fraisLivraison > 0 && <p className="seneora-shipping-note">La livraison est offerte au-delà de 50 000 FCFA d’achat. Plus que {prix(50001 - totalPrix)} pour en bénéficier.</p>}
-          {fraisLivraison === 0 && <p className="seneora-shipping-note is-free">La livraison est offerte pour cette commande.</p>}
-          <div className="seneora-summary-total"><span>Total à régler</span><strong>{prix(totalFinal)}</strong></div>
+          <div className="seneora-summary-lines"><div><span>Sous-total</span><strong>{prix(totalPrix)}</strong></div><div><span>Livraison</span><strong>{fraisLivraison === null ? 'À calculer' : prix(fraisLivraison)}</strong></div></div>
+          <p className="seneora-shipping-note">{fraisLivraison === null ? 'Choisissez une région pour calculer les frais : 2 000 FCFA à Dakar, 3 000 FCFA ailleurs au Sénégal.' : livraison.region === 'Dakar' ? 'Livraison dans la région de Dakar : 2 000 FCFA.' : 'Livraison hors de la région de Dakar : 3 000 FCFA.'}</p>
+          <div className="seneora-summary-total"><span>{modePaiement === 'paytech' ? 'Total à payer en ligne' : 'Total à régler à la réception'}</span><strong>{prix(totalFinal)}</strong></div>
           {user && <form id="seneora-delivery-checkout" className="seneora-delivery-form" onSubmit={(event) => { event.preventDefault(); void commander() }}>
             <p className="seneora-eyebrow">COORDONNÉES DE LIVRAISON</p>
             <p className="seneora-delivery-hint">Ces coordonnées sont celles de la personne qui recevra le colis.</p>
@@ -122,12 +131,18 @@ export default function Panier() {
             <label>Commune / ville *<input name="commune" aria-invalid={Boolean(erreursLivraison.commune)} aria-describedby={erreursLivraison.commune ? 'erreur-livraison-commune' : undefined} value={livraison.commune} onChange={(event) => modifierLivraison('commune', event.target.value)} autoComplete="address-level2" />{erreursLivraison.commune && <span id="erreur-livraison-commune" className="seneora-field-error" role="alert">{erreursLivraison.commune}</span>}</label>
             <label>Adresse détaillée *<textarea name="adresse" aria-invalid={Boolean(erreursLivraison.adresse)} aria-describedby={erreursLivraison.adresse ? 'erreur-livraison-adresse' : undefined} value={livraison.adresse} onChange={(event) => modifierLivraison('adresse', event.target.value)} rows={3} autoComplete="street-address" />{erreursLivraison.adresse && <span id="erreur-livraison-adresse" className="seneora-field-error" role="alert">{erreursLivraison.adresse}</span>}</label>
             <label>Instructions au livreur<input name="instructions" value={livraison.instructions} onChange={(event) => modifierLivraison('instructions', event.target.value)} placeholder="Repère, étage, heure souhaitée…" /></label>
+            <fieldset className="seneora-payment-choice">
+              <legend>Mode de paiement *</legend>
+              <label><input type="radio" name="modePaiement" value="paytech" checked={modePaiement === 'paytech'} onChange={() => setModePaiement('paytech')} /> Payer maintenant en ligne (PayTech)</label>
+              <label><input type="radio" name="modePaiement" value="cash_on_delivery" checked={modePaiement === 'cash_on_delivery'} onChange={() => setModePaiement('cash_on_delivery')} /> Payer en espèces à la réception</label>
+              <label><input type="radio" name="modePaiement" value="mobile_money_on_delivery" checked={modePaiement === 'mobile_money_on_delivery'} onChange={() => setModePaiement('mobile_money_on_delivery')} /> Payer par mobile money à la réception</label>
+            </fieldset>
             {erreurCommande && <p className="seneora-form-error" role="alert">{erreurCommande}</p>}
           </form>}
-          <p className="seneora-order-note">{user ? 'Vous serez redirigé vers PayTech pour choisir votre moyen de paiement. Le paiement est confirmé par PayTech avant validation de la commande.' : 'Connectez-vous ou créez un compte pour enregistrer vos coordonnées et suivre votre commande.'}</p>
+          <p className="seneora-order-note">{user ? modePaiement === 'paytech' ? 'Le paiement en ligne sera confirmé par PayTech avant la préparation de la commande.' : 'Le règlement sera effectué au livreur après réception de la commande. Le paiement sera confirmé manuellement par SENEORA.' : 'Connectez-vous ou créez un compte pour enregistrer vos coordonnées et suivre votre commande.'}</p>
           <a className="seneora-cart-help" href={SENEORA_WHATSAPP_URL} target="_blank" rel="noreferrer">Une question sur la livraison ? Écrivez-nous sur WhatsApp.</a>
           {user
-            ? <button className="seneora-order-button" type="submit" form="seneora-delivery-checkout" disabled={loading}>{loading ? 'Préparation du paiement…' : 'Continuer vers le paiement sécurisé'}<span aria-hidden="true">↗</span></button>
+            ? <button className="seneora-order-button" type="submit" form="seneora-delivery-checkout" disabled={loading}>{loading ? 'Enregistrement en cours…' : modePaiement === 'paytech' ? 'Continuer vers le paiement sécurisé' : 'Confirmer la commande'}<span aria-hidden="true">↗</span></button>
             : <button className="seneora-order-button" type="button" onClick={commander} disabled={loading}>Se connecter pour continuer<span aria-hidden="true">↗</span></button>}
         </aside>
       </div>
