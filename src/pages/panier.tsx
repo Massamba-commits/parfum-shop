@@ -6,6 +6,7 @@ import type { DetailsLivraison, ModePaiement } from '../Services/commandesServic
 import Footer from '../composants/Footer'
 import { useAuth } from '../context/useAuth'
 import { SENEORA_WHATSAPP_URL } from '../config/contact'
+import { normaliserTelephoneSenegal } from '../../supabase/functions/_shared/telephone'
 
 const prix = (montant: number) => `${montant.toLocaleString('fr-FR')} FCFA`
 
@@ -37,7 +38,9 @@ export default function Panier() {
     const livraisonFinale = { ...livraison, nom: livraison.nom.trim() || profile?.nom?.trim() || '' }
     const erreurs: typeof erreursLivraison = {}
     if (!livraisonFinale.nom) erreurs.nom = 'Indiquez le nom de la personne qui recevra le colis.'
-    if (!livraisonFinale.telephone.trim()) erreurs.telephone = 'Indiquez un numéro où le livreur peut vous joindre.'
+    const telephone = normaliserTelephoneSenegal(livraisonFinale.telephone)
+    if (!telephone) erreurs.telephone = 'Saisissez un numéro sénégalais valide : 9 chiffres, avec ou sans +221.'
+    else livraisonFinale.telephone = telephone
     if (!livraisonFinale.region) erreurs.region = 'Choisissez la région de livraison.'
     if (!livraisonFinale.commune.trim()) erreurs.commune = 'Indiquez la commune ou la ville.'
     if (!livraisonFinale.adresse.trim()) erreurs.adresse = 'Indiquez une adresse ou un repère de livraison.'
@@ -60,19 +63,21 @@ export default function Panier() {
       window.location.assign(checkout.checkoutUrl)
     } catch (error) {
       const message = error instanceof Error ? error.message.toLowerCase() : ''
-      setErreurCommande(message.includes('payment_service_not_configured')
-        ? 'Les clés PayTech ou l’adresse du site ne sont pas encore enregistrées dans Supabase.'
-        : message.includes('function not found') || message.includes('paytech-create-checkout') || message.includes('failed to send a request')
-          ? 'La fonction de paiement PayTech n’est pas encore déployée dans Supabase.'
-          : message.includes('payment_provider_rejected_request')
-            ? 'PayTech a refusé la demande. Vérifie les clés API et le mode test dans Supabase, puis consulte les journaux de la fonction.'
-            : message.includes('payment_provider_unavailable')
-              ? 'PayTech ne répond pas pour le moment. Réessaie plus tard.'
-              : message.includes('order_could_not_be_created')
-                ? 'La migration PayTech ou livraison manque dans Supabase, ou les informations de commande sont invalides.'
-        : message.includes('stock') || message.includes('insufficient_stock')
-          ? 'Le stock a changé. Modifie les quantités du panier puis réessaie.'
-          : 'Le paiement n’a pas pu être préparé. Dans Supabase, ouvre Edge Functions → paytech-create-checkout → Logs pour voir la cause exacte.')
+      setErreurCommande(message.includes('invalid_delivery_phone')
+        ? 'Le numéro de téléphone doit être un numéro sénégalais valide, avec 9 chiffres et éventuellement le préfixe +221.'
+        : message.includes('payment_service_not_configured')
+          ? 'Les clés PayTech ou l’adresse du site ne sont pas encore enregistrées dans Supabase.'
+          : message.includes('function not found') || message.includes('paytech-create-checkout') || message.includes('failed to send a request')
+            ? 'La fonction de paiement PayTech n’est pas encore déployée dans Supabase.'
+            : message.includes('payment_provider_rejected_request')
+              ? 'PayTech a refusé la demande. Vérifie les clés API et le mode test dans Supabase, puis consulte les journaux de la fonction.'
+              : message.includes('payment_provider_unavailable')
+                ? 'PayTech ne répond pas pour le moment. Réessaie plus tard.'
+                : message.includes('order_could_not_be_created')
+                  ? 'La migration PayTech ou livraison manque dans Supabase, ou les informations de commande sont invalides.'
+                  : message.includes('stock') || message.includes('insufficient_stock')
+                    ? 'Le stock a changé. Modifie les quantités du panier puis réessaie.'
+                    : 'Le paiement n’a pas pu être préparé. Dans Supabase, ouvre Edge Functions → paytech-create-checkout → Logs pour voir la cause exacte.')
     } finally {
       setLoading(false)
     }
@@ -125,7 +130,7 @@ export default function Panier() {
             <p className="seneora-eyebrow">COORDONNÉES DE LIVRAISON</p>
             <p className="seneora-delivery-hint">Ces coordonnées sont celles de la personne qui recevra le colis.</p>
             <label>Nom du destinataire *<input name="nom" aria-invalid={Boolean(erreursLivraison.nom)} aria-describedby={erreursLivraison.nom ? 'erreur-livraison-nom' : undefined} value={livraison.nom || profile?.nom || ''} placeholder="Nom complet" onChange={(event) => modifierLivraison('nom', event.target.value)} autoComplete="name" />{erreursLivraison.nom && <span id="erreur-livraison-nom" className="seneora-field-error" role="alert">{erreursLivraison.nom}</span>}</label>
-            <label>Téléphone *<input name="telephone" aria-invalid={Boolean(erreursLivraison.telephone)} aria-describedby={erreursLivraison.telephone ? 'erreur-livraison-telephone' : undefined} type="tel" value={livraison.telephone} onChange={(event) => modifierLivraison('telephone', event.target.value)} placeholder="Ex. +221 77 000 00 00" autoComplete="tel" inputMode="tel" />{erreursLivraison.telephone && <span id="erreur-livraison-telephone" className="seneora-field-error" role="alert">{erreursLivraison.telephone}</span>}</label>
+            <label>Téléphone *<input name="telephone" aria-invalid={Boolean(erreursLivraison.telephone)} aria-describedby={erreursLivraison.telephone ? 'erreur-livraison-telephone' : undefined} type="tel" value={livraison.telephone} onChange={(event) => modifierLivraison('telephone', event.target.value)} placeholder="Ex. 77 000 00 00 ou +221 77 000 00 00" autoComplete="tel" inputMode="tel" />{erreursLivraison.telephone && <span id="erreur-livraison-telephone" className="seneora-field-error" role="alert">{erreursLivraison.telephone}</span>}</label>
             <label>Région *<select name="region" aria-invalid={Boolean(erreursLivraison.region)} aria-describedby={erreursLivraison.region ? 'erreur-livraison-region' : undefined} value={livraison.region} onChange={(event) => modifierLivraison('region', event.target.value)}><option value="">Choisir une région</option>{['Dakar', 'Diourbel', 'Fatick', 'Kaffrine', 'Kaolack', 'Kédougou', 'Kolda', 'Louga', 'Matam', 'Saint-Louis', 'Sédhiou', 'Tambacounda', 'Thiès', 'Ziguinchor'].map((region) => <option key={region}>{region}</option>)}</select>{erreursLivraison.region && <span id="erreur-livraison-region" className="seneora-field-error" role="alert">{erreursLivraison.region}</span>}</label>
             <p className="seneora-delivery-estimate" role="status">{livraison.region ? livraison.region === 'Dakar' ? 'Délai indicatif à Dakar : généralement sous 24 h après confirmation.' : 'Délai indicatif hors Dakar : environ 3 à 7 jours après confirmation.' : 'Délais indicatifs : Dakar généralement sous 24 h; autres régions environ 3 à 7 jours.'}</p>
             <label>Commune / ville *<input name="commune" aria-invalid={Boolean(erreursLivraison.commune)} aria-describedby={erreursLivraison.commune ? 'erreur-livraison-commune' : undefined} value={livraison.commune} onChange={(event) => modifierLivraison('commune', event.target.value)} autoComplete="address-level2" />{erreursLivraison.commune && <span id="erreur-livraison-commune" className="seneora-field-error" role="alert">{erreursLivraison.commune}</span>}</label>

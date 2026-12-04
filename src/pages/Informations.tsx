@@ -83,7 +83,7 @@ export default function Informations() {
 
       {valideSection === 'confidentialite' && <section className="seneora-info-content">
         <h2>Informations utilisées</h2>
-        <p>Pour créer un compte et traiter une commande, SENEORA utilise les informations de compte (nom et e-mail), les coordonnées du destinataire (téléphone et adresse) et les messages envoyés au service client.</p>
+        <p>Pour créer un compte et traiter une commande, SENEORA utilise les informations de compte (nom et e-mail), les coordonnées du destinataire (téléphone et adresse) et les messages envoyés au service client. Vous pouvez aussi fournir un numéro de téléphone facultatif dans le formulaire de contact pour faciliter notre réponse.</p>
         <h2>Pourquoi elles sont utilisées</h2>
         <p>Ces informations servent à gérer l’accès au compte, préparer et livrer les commandes, afficher le suivi, répondre aux demandes et envoyer les notifications nécessaires à la commande.</p>
         <h2>Prestataires et paiement</h2>
