@@ -122,7 +122,7 @@ export default function Contact() {
               <h2>Votre message</h2><p className="seneora-form-hint">Les champs marqués d’un * sont obligatoires.</p>
               <label>Nom complet *<input type="text" name="nom" value={form.nom} onChange={handleChange} placeholder="Ex. Aminata Diallo" autoComplete="name" required /></label>
               <label>Adresse e-mail *<input type="email" name="email" value={user?.email || form.email} onChange={handleChange} placeholder="vous@exemple.com" autoComplete="email" readOnly={Boolean(user)} required /></label>
-              <label>Téléphone (facultatif)<input type="tel" name="telephone" value={form.telephone} onChange={handleChange} placeholder="Ex. 77 000 00 00 ou +221 77 000 00 00" autoComplete="tel" inputMode="tel" /></label>
+              <label>Téléphone<input type="tel" name="telephone" value={form.telephone} onChange={handleChange} placeholder="Ex. 77 000 00 00 ou +221 77 000 00 00" autoComplete="tel" inputMode="tel" /></label>
               <label>Sujet <select name="sujet" value={form.sujet} onChange={handleChange}><option value="">Choisir un sujet</option><option>Commande</option><option>Conseil parfum</option><option>Disponibilité d’un produit</option><option>Autre</option></select></label>
               <label>Votre message *<textarea name="message" value={form.message} onChange={handleChange} rows={5} placeholder="Comment pouvons-nous vous aider ?" required /></label>
               {erreur && <p className="seneora-form-error" role="alert">{erreur}</p>}
