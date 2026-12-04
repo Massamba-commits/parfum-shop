@@ -303,6 +303,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .seneora-admin-message-action { margin-top: 16px; padding: 9px 12px; border: 1px solid #d9c3bd; color: #4b172b; background: transparent; font-size: 10px; font-weight: 700; cursor: pointer; }
 .seneora-admin-message-action:hover { color: #fff; background: #4b172b; }
 .seneora-admin-message-action:disabled { cursor: wait; opacity: .55; }
+.seneora-admin-notification-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.seneora-admin-notification-actions .seneora-admin-message-action { margin-top: 12px; }
 @media (max-width: 760px) { .seneora-admin-nav { padding: 14px 20px; }.seneora-admin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }.seneora-admin-overview { grid-template-columns: 1fr; }.seneora-admin-main { padding: 42px 20px 65px; } }
 @media (max-width: 520px) { .seneora-admin-nav { align-items: flex-start; flex-direction: column; gap: 12px; }.seneora-admin-nav > div:last-child { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 10px; }.seneora-admin-user { display: none; }.seneora-admin-brand { font-size: 20px; }.seneora-admin-main { padding: 35px 15px 55px; }.seneora-admin-metric { min-height: 130px; padding: 15px; }.seneora-admin-tabs { gap: 0; overflow-x: auto; }.seneora-admin-tabs button { padding: 12px 10px; white-space: nowrap; }.seneora-admin-panel { padding: 17px; }.seneora-admin-alert { align-items: flex-start; flex-direction: column; } }
 .seneora-admin-filters { display: grid; grid-template-columns: minmax(190px, 1.5fr) repeat(4, minmax(130px, 1fr)) auto; align-items: end; gap: 12px; margin: 22px 0 8px; padding: 17px; border: 1px solid #e8e0db; background: #fffdfa; }
