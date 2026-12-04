@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import ConfirmationDialog from '../composants/ConfirmationDialog'
 import type { PanierItem } from '../context/panierContextValue'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../supabase'
@@ -80,6 +81,7 @@ export default function SuiviCommandes() {
   const [erreur, setErreur] = useState('')
   const [tentative, setTentative] = useState(0)
   const [annulationEnCours, setAnnulationEnCours] = useState<number | null>(null)
+  const [commandeAnnulation, setCommandeAnnulation] = useState<CommandeAvecLivraison | null>(null)
   const [retoursAnnulation, setRetoursAnnulation] = useState<Record<number, { message: string; erreur: boolean }>>({})
 
   useEffect(() => {
@@ -131,14 +133,6 @@ export default function SuiviCommandes() {
   }, [tentative, user])
 
   const annulerCommande = async (commande: CommandeAvecLivraison) => {
-    const paiementConfirme = ['paid', 'completed'].includes(commande.payment_status || '')
-    const confirmation = window.confirm(
-      paiementConfirme
-        ? `Annuler la commande n° ${commande.id} ? Le paiement PayTech a déjà été confirmé et SENEORA devra traiter le remboursement manuellement.`
-        : `Confirmer l’annulation de la commande n° ${commande.id} ?`,
-    )
-    if (!confirmation) return
-
     setAnnulationEnCours(commande.id)
     setRetoursAnnulation((valeurs) => {
       const reste = { ...valeurs }
@@ -204,6 +198,12 @@ export default function SuiviCommandes() {
     } finally {
       setAnnulationEnCours(null)
     }
+  }
+
+  const confirmerAnnulation = async () => {
+    if (!commandeAnnulation) return
+    await annulerCommande(commandeAnnulation)
+    setCommandeAnnulation(null)
   }
 
   if (authLoading || (!user && !erreur)) {
@@ -297,7 +297,7 @@ export default function SuiviCommandes() {
                 {/* Le lien prépare le formulaire de contact avec la référence de cette commande. */}
                 <div className="seneora-tracking-card-actions">
                   {retoursAnnulation[commande.id] && <p className={retoursAnnulation[commande.id].erreur ? 'seneora-cancel-feedback is-error' : 'seneora-cancel-feedback'} role={retoursAnnulation[commande.id].erreur ? 'alert' : 'status'}>{retoursAnnulation[commande.id].message}</p>}
-                  {peutAnnuler && <button className="seneora-cancel-order-button" type="button" disabled={annulationEnCours !== null} onClick={() => void annulerCommande(commande)}>{annulationEnCours === commande.id ? 'Annulation en cours…' : 'Annuler cette commande'}</button>}
+                  {peutAnnuler && <button className="seneora-cancel-order-button" type="button" disabled={annulationEnCours !== null} onClick={() => setCommandeAnnulation(commande)}>Annuler cette commande</button>}
                   <Link className="seneora-tracking-contact-link" to={`/contact?commande=${commande.id}`}>
                     Une question sur cette commande ? Contacter SENEORA <span aria-hidden="true">↗</span>
                   </Link>
@@ -306,6 +306,26 @@ export default function SuiviCommandes() {
             )
           })}
         </div>
+      )}
+      {commandeAnnulation && (
+        <ConfirmationDialog
+          title={`Annuler la commande n° ${commandeAnnulation.id} ?`}
+          description={(
+            <>
+              <p>Cette annulation est définitive. SENEORA sera avertie et un e-mail de confirmation vous sera envoyé.</p>
+              {['paid', 'completed'].includes(commandeAnnulation.payment_status || '') && (
+                <p className="is-warning">Le paiement PayTech est déjà confirmé. L’annulation ne déclenche pas automatiquement le remboursement ; SENEORA devra le traiter manuellement.</p>
+              )}
+              {commandeAnnulation.payment_status === 'pending' && (
+                <p className="is-warning">Si vous avez déjà validé le paiement PayTech, SENEORA devra vérifier la transaction avant tout remboursement.</p>
+              )}
+            </>
+          )}
+          confirmLabel="Confirmer l’annulation"
+          busy={annulationEnCours === commandeAnnulation.id}
+          onCancel={() => setCommandeAnnulation(null)}
+          onConfirm={() => void confirmerAnnulation()}
+        />
       )}
     </main>
   )

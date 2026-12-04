@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import ConfirmationDialog from '../composants/ConfirmationDialog'
 import { useAuth } from '../context/useAuth'
 import { supabase } from '../supabase'
 import type { PanierItem } from '../context/panierContextValue'
@@ -80,6 +81,7 @@ export default function Admin() {
   const [commandes, setCommandes] = useState<Commande[]>([])
   const [messages, setMessages] = useState<Message[]>([])
   const [notifications, setNotifications] = useState<NotificationAdmin[]>([])
+  const [commandeAnnulationSelectionnee, setCommandeAnnulationSelectionnee] = useState<Commande | null>(null)
   const [livraisons, setLivraisons] = useState<Livraison[]>([])
   const [brouillonsLivraison, setBrouillonsLivraison] = useState<Record<number, BrouillonLivraison>>({})
   const [informationsLivraisonsConfirmees, setInformationsLivraisonsConfirmees] = useState<Record<number, boolean>>({})
@@ -197,14 +199,6 @@ export default function Admin() {
       && (!livraison || ['à préparer', 'prête'].includes(livraison.statut))
     if (!peutAnnuler) return
 
-    const paiementConfirme = ['paid', 'completed'].includes(commande.payment_status || '')
-    const confirmation = window.confirm(
-      paiementConfirme
-        ? `Annuler la commande n° ${commande.id} ? Le paiement PayTech est confirmé : le remboursement devra être traité manuellement.`
-        : `Confirmer l’annulation de la commande n° ${commande.id} ?`,
-    )
-    if (!confirmation) return
-
     setActionEnCours(`annulation-${commande.id}`)
     setErreurAction('')
     setMessageAction('')
@@ -247,6 +241,12 @@ export default function Admin() {
     } finally {
       setActionEnCours(null)
     }
+  }
+
+  const confirmerAnnulationAdmin = async () => {
+    if (!commandeAnnulationSelectionnee) return
+    await annulerCommandeAdmin(commandeAnnulationSelectionnee)
+    setCommandeAnnulationSelectionnee(null)
   }
 
   // À utiliser uniquement après confirmation du remboursement dans PayTech.
@@ -650,7 +650,7 @@ export default function Admin() {
                             <button
                               type="button"
                               disabled={actionEnCours !== null}
-                              onClick={() => void annulerCommandeAdmin(c)}
+                              onClick={() => setCommandeAnnulationSelectionnee(c)}
                               className="seneora-admin-cancel-button"
                             >
                               {actionEnCours === `annulation-${c.id}` ? 'Annulation…' : 'Annuler la commande'}
@@ -816,6 +816,26 @@ export default function Admin() {
           </>
         )}
       </div>
+      {commandeAnnulationSelectionnee && (
+        <ConfirmationDialog
+          title={`Annuler la commande n° ${commandeAnnulationSelectionnee.id} ?`}
+          description={(
+            <>
+              <p>La commande sera annulée, le stock réservé sera restitué et le client recevra un e-mail. Cette action est disponible uniquement avant la prise en charge par le livreur.</p>
+              {['paid', 'completed'].includes(commandeAnnulationSelectionnee.payment_status || '') && commandeAnnulationSelectionnee.payment_method === 'paytech' && (
+                <p className="is-warning">Le paiement PayTech est confirmé. Le remboursement devra être effectué manuellement dans PayTech après l’annulation.</p>
+              )}
+              {commandeAnnulationSelectionnee.payment_status === 'pending' && (
+                <p className="is-warning">Vérifiez dans PayTech qu’aucun paiement n’a été capturé si le client avait déjà commencé le paiement.</p>
+              )}
+            </>
+          )}
+          confirmLabel="Confirmer l’annulation"
+          busy={actionEnCours === `annulation-${commandeAnnulationSelectionnee.id}`}
+          onCancel={() => setCommandeAnnulationSelectionnee(null)}
+          onConfirm={() => void confirmerAnnulationAdmin()}
+        />
+      )}
     </div>
   )
 }
