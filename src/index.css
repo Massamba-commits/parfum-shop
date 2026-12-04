@@ -381,6 +381,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .seneora-cancel-order-button:disabled { opacity: .6; cursor: wait; }
 .seneora-cancel-feedback { flex-basis: 100%; margin: 0; padding: 11px 13px; color: #315d47; background: #eff6f1; font-size: 11px; line-height: 1.6; }
 .seneora-cancel-feedback.is-error { color: #793b40; background: #fbefed; }
+.seneora-dialog-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 20px; background: #20151bcc; backdrop-filter: blur(3px); }
+.seneora-confirm-dialog { width: min(100%, 480px); padding: 30px; border: 1px solid #e4d9d2; background: #fffdfa; box-shadow: 0 24px 80px #1c111b40; }
+.seneora-confirm-icon { display: grid; width: 40px; height: 40px; place-items: center; margin-bottom: 19px; border: 1px solid #b98f8b; border-radius: 50%; color: #793b40; font: 600 18px 'DM Sans', sans-serif; }
+.seneora-confirm-dialog > .seneora-eyebrow { margin: 0 0 8px; }
+.seneora-confirm-dialog h2 { margin: 0; color: #4b172b; font: 500 25px/1.25 'Playfair Display', Georgia, serif; }
+.seneora-confirm-description { display: grid; gap: 10px; margin-top: 13px; color: #6e655e; font-size: 12px; line-height: 1.75; }
+.seneora-confirm-description p { margin: 0; }
+.seneora-confirm-description .is-warning { padding: 11px 13px; border-left: 2px solid #a47738; color: #62491f; background: #f8f2e7; }
+.seneora-confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.seneora-confirm-actions button { min-height: 42px; padding: 10px 14px; font: 600 11px 'DM Sans', sans-serif; cursor: pointer; }
+.seneora-confirm-cancel { border: 1px solid #d9cfc8; color: #5e554f; background: transparent; }
+.seneora-confirm-cancel:hover:not(:disabled) { background: #f5f0ec; }
+.seneora-confirm-submit { border: 1px solid #793b40; color: #fff; background: #793b40; }
+.seneora-confirm-submit:hover:not(:disabled) { border-color: #5e2931; background: #5e2931; }
+.seneora-confirm-actions button:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 520px) { .seneora-confirm-dialog { padding: 24px 20px; }.seneora-confirm-dialog h2 { font-size: 22px; }.seneora-confirm-actions { flex-direction: column-reverse; }.seneora-confirm-actions button { width: 100%; } }
 .seneora-tracking-empty { display: grid; justify-items: center; padding: 68px 22px; border: 1px solid #e9e1d9; background: #fff; text-align: center; }
 .seneora-tracking-empty > span { color: #a77a79; font-size: 10px; letter-spacing: .16em; }
 .seneora-tracking-empty h2 { margin: 15px 0 5px; color: #4b172b; font: 500 28px 'Playfair Display', Georgia, serif; }
