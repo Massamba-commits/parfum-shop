@@ -103,16 +103,53 @@ Deno.serve(async (request) => {
   }
 
   try {
-    const providerResponse = await fetch('https://paytech.sn/api/payment/request-payment', {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json', API_KEY: apiKey, API_SECRET: apiSecret },
-      body: JSON.stringify(paymentRequest),
-    })
-    const result = await providerResponse.json()
+    let providerResponse: Response | null = null
+    let result: Record<string, unknown> = {}
+
+    for (let attempt = 0; attempt < 2 && providerResponse === null; attempt += 1) {
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), 12_000)
+      try {
+        const response = await fetch('https://paytech.sn/api/payment/request-payment', {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json', API_KEY: apiKey, API_SECRET: apiSecret },
+          body: JSON.stringify(paymentRequest),
+          signal: controller.signal,
+        })
+        const body = await response.text()
+        try { result = JSON.parse(body) as Record<string, unknown> } catch { result = {} }
+
+        if ([502, 503, 504].includes(response.status) && attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 1500))
+          continue
+        }
+        providerResponse = response
+      } catch {
+        if (attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 1500))
+          continue
+        }
+      } finally {
+        clearTimeout(timeout)
+      }
+    }
+
+    if (!providerResponse) {
+      await serviceClient.rpc('seneora_annuler_commande_paiement', { p_commande_id: commande.commande_id })
+      await serviceClient.from('paiements').update({ statut: 'failed' }).eq('id', paiement.id)
+      return respond(502, { error: 'payment_provider_unavailable' })
+    }
+
     const checkoutUrl = typeof result.redirect_url === 'string' ? result.redirect_url : typeof result.redirectUrl === 'string' ? result.redirectUrl : ''
     const providerToken = typeof result.token === 'string' ? result.token : ''
     const parsedUrl = checkoutUrl ? new URL(checkoutUrl) : null
-    if (!providerResponse.ok || Number(result.success) !== 1 || !parsedUrl || parsedUrl.protocol !== 'https:' || parsedUrl.hostname !== 'paytech.sn' || !providerToken) {
+    const providerHostAllowed = parsedUrl?.hostname === 'paytech.sn' || parsedUrl?.hostname.endsWith('.paytech.sn')
+    if ([502, 503, 504].includes(providerResponse.status)) {
+      await serviceClient.rpc('seneora_annuler_commande_paiement', { p_commande_id: commande.commande_id })
+      await serviceClient.from('paiements').update({ statut: 'failed' }).eq('id', paiement.id)
+      return respond(502, { error: 'payment_provider_unavailable' })
+    }
+    if (!providerResponse.ok || Number(result.success) !== 1 || !parsedUrl || parsedUrl.protocol !== 'https:' || !providerHostAllowed || !providerToken) {
       await serviceClient.rpc('seneora_annuler_commande_paiement', { p_commande_id: commande.commande_id })
       await serviceClient.from('paiements').update({ statut: 'failed' }).eq('id', paiement.id)
       return respond(502, { error: 'payment_provider_rejected_request' })
