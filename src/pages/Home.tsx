@@ -5,10 +5,11 @@ import { useProduits } from '../hooks/useProduits'
 import type { Produit } from '../Services/ProduitsService'
 import { usePanier } from '../context/usePanier'
 
+
 const univers = [
   { nom: 'Femme', description: 'Des sillages délicats et affirmés.', image: '/images_Parf/image3.jpeg' },
   { nom: 'Homme', description: 'Des notes fraîches, boisées, intenses.', image: '/images_Parf/Sauvage.jpeg' },
-  { nom: 'Mixte', description: 'Des fragrances à porter librement.', image: '/images_Parf/image1.jpeg' },
+  { nom: 'Mixte', description: 'Des fragrances à porter librement.', image: '/images_Parf/matelot.jpeg' },
 ]
 
 const prix = (montant: number) => `${montant.toLocaleString('fr-FR')} FCFA`
@@ -68,10 +69,9 @@ export default function Home() {
         <div className="seneora-univers-grid">
           {univers.map((item, index) => (
             <button key={item.nom} className="seneora-univers-card" onClick={() => navigate(`/products?categorie=${item.nom}`)} aria-label={`Découvrir les parfums ${item.nom}`}>
-              <img src={item.image} alt="" loading="lazy" />
+              <img src={item.image} alt={item.nom} loading="lazy" />
               <span className="seneora-univers-shade" />
               <span className="seneora-univers-number">0{index + 1}</span>
-              <span className="seneora-univers-content"><span className="seneora-univers-name">{item.nom}</span><span className="seneora-univers-description">{item.description}</span><span className="seneora-univers-link">Découvrir <span aria-hidden="true">↗</span></span></span>
             </button>
           ))}
         </div>

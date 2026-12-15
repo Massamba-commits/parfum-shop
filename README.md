@@ -16,7 +16,7 @@ Application web de vente de parfums, en français et en FCFA. Le projet comprend
 - Espace `/mes-commandes` : le client connecté voit ses propres commandes, leur paiement, l’avancement de la livraison, l’estimation et les coordonnées du livreur renseignées; il peut annuler avant la prise en charge par le livreur, avec e-mails au client et à SENEORA.
 - Contact avec enregistrement du message; depuis une commande, le formulaire peut inclure sa référence. Pour les clients connectés, une Edge Function Brevo envoie aussi une notification à l’adresse de contact SENEORA, avec réponse directe au client.
 - Pages d’informations accessibles depuis le pied de page : livraison, retours/remboursements, conditions de vente et confidentialité.
-- Administration `/admin` : aperçu, commandes, livraisons, alertes persistantes d’annulation et messages; les nouvelles alertes client sont enregistrées dans Supabase avec compteur non lu et action de lecture; filtres par recherche et statut, paiement et dates pour les commandes, recherche/statut pour les livraisons; annulation sécurisée avant prise en charge, mise à jour de statut, transporteur, suivi, livreur et estimation; confirmation manuelle du paiement à la réception après livraison et, après confirmation finale dans PayTech, marquage manuel d’un remboursement.
+- Administration `/admin` : aperçu, gestion complète des produits (ajout, modification, suppression et envoi de photo), commandes, livraisons, alertes persistantes d’annulation et messages; les nouvelles alertes client sont enregistrées dans Supabase avec compteur non lu et action de lecture; filtres par recherche et statut, paiement et dates pour les commandes, recherche/statut pour les livraisons; annulation sécurisée avant prise en charge, mise à jour de statut, transporteur, suivi, livreur et estimation; confirmation manuelle du paiement à la réception après livraison et, après confirmation finale dans PayTech, marquage manuel d’un remboursement.
 - Dans l’administration des livraisons, les informations sont enregistrées avec le bouton « Confirmer les informations »; le changement de statut est bloqué tant que les champs modifiés n’ont pas été confirmés. L’e-mail de statut affiche le nom et le téléphone du livreur s’ils sont renseignés.
 - Notification e-mail au client quand le statut de livraison change, envoyée par une fonction Supabase et l’API transactionnelle Brevo.
 
@@ -68,7 +68,12 @@ Pour un projet neuf, ouvrez **SQL Editor** dans Supabase et exécutez dans cet o
 5. `supabase/migrations/202611300002_estimation_livraison.sql`.
 6. `supabase/migrations/202612020001_contact_email_rate_limit.sql`.
 7. `supabase/migrations/202612040001_modes_paiement_livraison.sql`.
-8. Facultatif : `supabase/seed-produits.sql` pour charger le catalogue de démonstration fourni.
+8. `supabase/migrations/202612040002_annulation_client.sql`.
+9. `supabase/migrations/202612040003_annulation_admin.sql`.
+10. `supabase/migrations/202612040004_alertes_annulation_persistantes.sql`.
+11. `supabase/migrations/202612040005_telephone_contact.sql`.
+12. `supabase/migrations/202612120001_images_produits_storage.sql` pour activer l'envoi des photos depuis le tableau de bord.
+13. Facultatif : `supabase/seed-produits.sql` pour charger le catalogue de démonstration fourni.
 
 Si le projet contient déjà des tables ou des migrations appliquées, ne relancez pas aveuglément le script d’installation. Vérifiez l’état du schéma et appliquez uniquement les migrations manquantes, une fois chacune. Faites une sauvegarde avant toute modification de la base de production.
 
@@ -85,6 +90,12 @@ where email = 'votre-email@example.com';
 ```
 
 N’accordez ce rôle qu’à des comptes de confiance. Les données client doivent rester protégées par les politiques RLS; l’interface seule ne constitue pas une protection.
+
+### Gérer les produits depuis le tableau de bord
+
+Une fois connecté avec un compte qui possède le rôle `admin`, ouvrez `/admin`, puis l’onglet **Produits**. Le formulaire permet d’ajouter ou de modifier le nom, le prix en FCFA, la catégorie, le stock, la description et la photo. Une photo peut être envoyée directement (JPEG, PNG ou WebP, 5 Mo maximum) ou référencée par une URL; les photos envoyées sont stockées dans le bucket public `produits-images`, tandis que leur URL est enregistrée avec le produit. Le bouton **Supprimer** demande une confirmation avant de retirer la fiche. Ces changements apparaissent dans le catalogue public après enregistrement.
+
+L’envoi et la suppression de photos nécessitent la migration `202612120001_images_produits_storage.sql`, qui crée le bucket et limite les écritures/suppressions aux admins en base. Les règles RLS existantes protègent aussi les opérations sur les lignes de produits. Si le projet Supabase est déjà utilisé, appliquez cette migration une seule fois après avoir vérifié l’état des migrations; n’exécutez pas de nouveau le script d’installation initial. L’application Web utilise toujours la clé publique Supabase et la session de l’administrateur : aucune clé `service_role` n’est exposée au navigateur.
 
 ## Secrets Supabase et Edge Functions
 
