@@ -7,8 +7,8 @@ import { usePanier } from '../context/usePanier'
 
 
 const univers = [
-  { nom: 'Femme', description: 'Des sillages délicats et affirmés.', image: '/images_Parf/image3.jpeg' },
-  { nom: 'Homme', description: 'Des notes fraîches, boisées, intenses.', image: '/images_Parf/Sauvage.jpeg' },
+  { nom: 'Femme', description: 'Des sillages délicats et affirmés.', image: '/images_Parf/femme.jpeg' },
+  { nom: 'Homme', description: 'Des notes fraîches, boisées, intenses.', image: '/images_Parf/homme.jpeg' },
   { nom: 'Mixte', description: 'Des fragrances à porter librement.', image: '/images_Parf/matelot.jpeg' },
 ]
 
