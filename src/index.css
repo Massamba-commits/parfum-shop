@@ -406,3 +406,40 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .seneora-tracking-alert button { border: 0; color: inherit; background: none; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .seneora-tracking-loading { padding: 70px 15px; text-align: center; }
 @media (max-width: 620px) { .seneora-tracking-page { padding: 42px 16px 65px; }.seneora-tracking-payment { grid-template-columns: 1fr auto; }.seneora-tracking-details { grid-template-columns: 1fr; }.seneora-tracking-steps { gap: 3px; }.seneora-tracking-steps li small { max-width: 60px; font-size: 8px; }.seneora-tracking-order-head { flex-direction: column; }.seneora-tracking-total { text-align: left; }.seneora-tracking-section-title { align-items: flex-start; flex-direction: column; }.seneora-tracking-empty h2 { font-size: 23px; } }
+.seneora-admin-products { display: grid; gap: 25px; }
+.seneora-admin-product-form { padding: clamp(18px, 3vw, 28px); border: 1px solid #e9e1d9; background: #fff; }
+.seneora-admin-product-form-heading, .seneora-admin-products-list-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.seneora-admin-product-form-heading .seneora-eyebrow, .seneora-admin-products-list-heading .seneora-eyebrow { margin: 0 0 7px; }
+.seneora-admin-product-form-heading h2, .seneora-admin-products-list-heading h2 { margin: 0; color: #4b172b; font: 500 23px 'Playfair Display', Georgia, serif; }
+.seneora-admin-product-form-heading p:last-child { max-width: 650px; margin: 8px 0 0; color: #827c75; font-size: 11px; line-height: 1.7; }
+.seneora-admin-product-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; margin-top: 21px; }
+.seneora-admin-product-fields label { display: grid; align-content: start; gap: 7px; color: #665b54; font-size: 11px; font-weight: 600; }
+.seneora-admin-product-fields input, .seneora-admin-product-fields select, .seneora-admin-product-fields textarea { width: 100%; min-width: 0; min-height: 42px; padding: 10px 11px; border: 1px solid #ded5cd; border-radius: 2px; color: #382d29; background: #fff; font: 12px 'DM Sans', sans-serif; }
+.seneora-admin-product-fields textarea { min-height: 110px; resize: vertical; }
+.seneora-admin-product-fields input:focus, .seneora-admin-product-fields select:focus, .seneora-admin-product-fields textarea:focus { border-color: #8b555d; outline: 2px solid #8b555d33; }
+.seneora-admin-product-fields input[type="file"] { padding: 7px; }
+.seneora-admin-product-fields small { color: #827c75; font-size: 10px; font-weight: 400; line-height: 1.5; }
+.seneora-admin-product-description { grid-column: 1 / -1; }
+.seneora-admin-product-preview { display: flex; align-items: center; gap: 12px; margin-top: 17px; color: #827c75; font-size: 10px; }
+.seneora-admin-product-preview img { width: 74px; height: 74px; border: 1px solid #e9e1d9; object-fit: cover; }
+.seneora-admin-product-form-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
+.seneora-admin-product-primary, .seneora-admin-product-secondary, .seneora-admin-product-delete { min-height: 40px; padding: 9px 13px; font: 600 11px 'DM Sans', sans-serif; cursor: pointer; }
+.seneora-admin-product-primary { border: 1px solid #4b172b; color: #fff; background: #4b172b; }
+.seneora-admin-product-primary:hover:not(:disabled) { background: #64253d; }
+.seneora-admin-product-secondary { border: 1px solid #d8cbc4; color: #784650; background: #fff; }
+.seneora-admin-product-secondary:hover:not(:disabled) { background: #f7efec; }
+.seneora-admin-product-delete { border: 1px solid #b98f8b; color: #793b40; background: #fff; }
+.seneora-admin-product-delete:hover:not(:disabled) { color: #fff; background: #793b40; }
+.seneora-admin-product-primary:disabled, .seneora-admin-product-secondary:disabled, .seneora-admin-product-delete:disabled { opacity: .6; cursor: wait; }
+.seneora-admin-products-list-heading { align-items: end; padding-bottom: 12px; border-bottom: 1px solid #e5ddd5; }
+.seneora-admin-products-list-heading > span { color: #827c75; font-size: 11px; }
+.seneora-admin-products-list { display: grid; gap: 11px; }
+.seneora-admin-product-card { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 17px; padding: 15px; border: 1px solid #e9e1d9; background: #fff; }
+.seneora-admin-product-card > img { width: 92px; height: 105px; background: #f8f5f1; object-fit: cover; }
+.seneora-admin-product-card-info { min-width: 0; }
+.seneora-admin-product-card-info > span { color: #827c75; font-size: 9px; text-transform: uppercase; letter-spacing: .06em; }
+.seneora-admin-product-card-info h3 { margin: 5px 0; color: #4b172b; font: 500 18px 'Playfair Display', Georgia, serif; }
+.seneora-admin-product-card-info strong { color: #4b172b; font-size: 11px; }
+.seneora-admin-product-card-info p { display: -webkit-box; overflow: hidden; margin: 7px 0 0; color: #827c75; font-size: 10px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.seneora-admin-product-card-actions { display: flex; flex-direction: column; gap: 7px; }
+@media (max-width: 620px) { .seneora-admin-product-fields { grid-template-columns: 1fr; }.seneora-admin-product-description { grid-column: auto; }.seneora-admin-product-form-heading { flex-direction: column; }.seneora-admin-product-card { grid-template-columns: 64px minmax(0, 1fr); align-items: start; gap: 12px; }.seneora-admin-product-card > img { width: 64px; height: 78px; }.seneora-admin-product-card-actions { grid-column: 1 / -1; flex-direction: row; }.seneora-admin-product-card-actions button { flex: 1; }.seneora-admin-products-list-heading h2 { font-size: 20px; } }
