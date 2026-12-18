@@ -4,6 +4,8 @@ interface ConfirmationDialogProps {
   title: string
   description: ReactNode
   confirmLabel: string
+  cancelLabel?: string
+  busyLabel?: string
   busy?: boolean
   onCancel: () => void
   onConfirm: () => void
@@ -13,6 +15,8 @@ export default function ConfirmationDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = 'Garder la commande',
+  busyLabel = 'Annulation en cours…',
   busy = false,
   onCancel,
   onConfirm,
@@ -92,10 +96,10 @@ export default function ConfirmationDialog({
         <div id="seneora-confirm-description" className="seneora-confirm-description">{description}</div>
         <div className="seneora-confirm-actions">
           <button ref={cancelButtonRef} type="button" className="seneora-confirm-cancel" disabled={busy} onClick={onCancel}>
-            Garder la commande
+            {cancelLabel}
           </button>
           <button type="button" className="seneora-confirm-submit" disabled={busy} onClick={onConfirm}>
-            {busy ? 'Annulation en cours…' : confirmLabel}
+            {busy ? busyLabel : confirmLabel}
           </button>
         </div>
       </div>

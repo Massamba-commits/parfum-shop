@@ -1,7 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ConfirmationDialog from '../composants/ConfirmationDialog'
 import { useAuth } from '../context/useAuth'
+import {
+  ajouterProduit,
+  lireProduits,
+  modifierProduit,
+  supprimerImageProduit,
+  supprimerProduit,
+  televerserImageProduit,
+  type NouveauProduit,
+  type Produit,
+} from '../Services/ProduitsService'
 import { supabase } from '../supabase'
 import type { PanierItem } from '../context/panierContextValue'
 
@@ -61,6 +71,24 @@ type BrouillonLivraison = {
   date_livraison_estimee: string
 }
 
+type FormulaireProduit = {
+  name: string
+  price: string
+  image: string
+  description: string
+  categorie: Produit['categorie']
+  stock: string
+}
+
+const FORMULAIRE_PRODUIT_VIDE: FormulaireProduit = {
+  name: '',
+  price: '',
+  image: '',
+  description: '',
+  categorie: 'Mixte',
+  stock: '0',
+}
+
 type IconeIndicateur = 'commandes' | 'attente' | 'annulees' | 'revenu' | 'messages'
 
 function IconeAdmin({ nom }: { nom: IconeIndicateur }) {
@@ -78,10 +106,20 @@ function IconeAdmin({ nom }: { nom: IconeIndicateur }) {
 export default function Admin() {
   const navigate = useNavigate()
   const { user, profile, isAdmin, deconnexion, loading: authLoading } = useAuth()
-  const [onglet, setOnglet] = useState<'commandes' | 'livraisons' | 'messages' | 'notifications' | 'stats'>('stats')
+  const [onglet, setOnglet] = useState<'commandes' | 'livraisons' | 'messages' | 'notifications' | 'stats' | 'produits'>('stats')
   const [commandes, setCommandes] = useState<Commande[]>([])
   const [messages, setMessages] = useState<Message[]>([])
   const [notifications, setNotifications] = useState<NotificationAdmin[]>([])
+  const [produits, setProduits] = useState<Produit[]>([])
+  const [chargementProduits, setChargementProduits] = useState(false)
+  const [erreurProduits, setErreurProduits] = useState('')
+  const [tentativeChargementProduits, setTentativeChargementProduits] = useState(0)
+  const [formulaireProduit, setFormulaireProduit] = useState<FormulaireProduit>(FORMULAIRE_PRODUIT_VIDE)
+  const [produitEnEdition, setProduitEnEdition] = useState<number | null>(null)
+  const [produitASupprimer, setProduitASupprimer] = useState<Produit | null>(null)
+  const [fichierImageProduit, setFichierImageProduit] = useState<File | null>(null)
+  const [apercuImageProduit, setApercuImageProduit] = useState('')
+  const fichierImageInputRef = useRef<HTMLInputElement>(null)
   const [commandeAnnulationSelectionnee, setCommandeAnnulationSelectionnee] = useState<Commande | null>(null)
   const [livraisons, setLivraisons] = useState<Livraison[]>([])
   const [brouillonsLivraison, setBrouillonsLivraison] = useState<Record<number, BrouillonLivraison>>({})
@@ -147,6 +185,40 @@ export default function Admin() {
     return () => { actif = false }
   }, [authLoading, userId, isAdmin, tentative])
 
+  // Ne charge le catalogue d'administration que lorsque l'onglet est ouvert.
+  useEffect(() => {
+    if (onglet !== 'produits' || authLoading || !userId || !isAdmin) return
+    let actif = true
+
+    const chargerProduits = async () => {
+      setChargementProduits(true)
+      setErreurProduits('')
+      try {
+        const resultat = await lireProduits()
+        if (actif) setProduits(resultat)
+      } catch {
+        if (actif) setErreurProduits('Le catalogue ne peut pas être chargé. Vérifiez la connexion et les règles RLS puis réessayez.')
+      } finally {
+        if (actif) setChargementProduits(false)
+      }
+    }
+
+    void chargerProduits()
+    return () => { actif = false }
+  }, [onglet, authLoading, userId, isAdmin, tentativeChargementProduits])
+
+  // L'aperçu utilise le fichier local avant l'envoi, puis l'URL en base en édition.
+  useEffect(() => {
+    if (!fichierImageProduit) {
+      setApercuImageProduit(formulaireProduit.image)
+      return
+    }
+
+    const urlLocale = URL.createObjectURL(fichierImageProduit)
+    setApercuImageProduit(urlLocale)
+    return () => URL.revokeObjectURL(urlLocale)
+  }, [fichierImageProduit, formulaireProduit.image])
+
   useEffect(() => {
     if (authLoading || !userId || !isAdmin) return
 
@@ -178,6 +250,126 @@ export default function Admin() {
       void supabase.removeChannel(channel)
     }
   }, [authLoading, userId, isAdmin])
+
+  const reinitialiserFormulaireProduit = () => {
+    setProduitEnEdition(null)
+    setFormulaireProduit(FORMULAIRE_PRODUIT_VIDE)
+    setFichierImageProduit(null)
+    if (fichierImageInputRef.current) fichierImageInputRef.current.value = ''
+    setErreurAction('')
+  }
+
+  const preparerModificationProduit = (produit: Produit) => {
+    setProduitEnEdition(produit.id)
+    setFormulaireProduit({
+      name: produit.name,
+      price: String(produit.price),
+      image: produit.image,
+      description: produit.description,
+      categorie: produit.categorie,
+      stock: String(produit.stock),
+    })
+    setFichierImageProduit(null)
+    if (fichierImageInputRef.current) fichierImageInputRef.current.value = ''
+    setErreurAction('')
+    setMessageAction('')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const enregistrerProduit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setErreurAction('')
+    setMessageAction('')
+
+    const prix = Number(formulaireProduit.price)
+    const stock = Number(formulaireProduit.stock)
+    if (!Number.isFinite(prix) || prix < 0 || !Number.isInteger(stock) || stock < 0) {
+      setErreurAction('Le prix doit être positif et le stock doit être un nombre entier positif ou nul.')
+      return
+    }
+    if (!fichierImageProduit && !formulaireProduit.image.trim()) {
+      setErreurAction('Ajoutez une photo ou indiquez son adresse URL.')
+      return
+    }
+
+    setActionEnCours('produit-enregistrement')
+    let nouvelleImageTeleversee: string | null = null
+    try {
+      const image = fichierImageProduit
+        ? await televerserImageProduit(fichierImageProduit)
+        : formulaireProduit.image.trim()
+      if (fichierImageProduit) nouvelleImageTeleversee = image
+
+      const fiche: NouveauProduit = {
+        name: formulaireProduit.name.trim(),
+        price: prix,
+        image,
+        description: formulaireProduit.description.trim(),
+        categorie: formulaireProduit.categorie,
+        stock,
+      }
+      const produitPrecedent = produits.find((produit) => produit.id === produitEnEdition)
+      const produitEnregistre = produitEnEdition === null
+        ? await ajouterProduit(fiche)
+        : await modifierProduit(produitEnEdition, fiche)
+
+      setProduits((valeurs) => {
+        const actualises = produitEnEdition === null
+          ? [...valeurs, produitEnregistre]
+          : valeurs.map((produit) => produit.id === produitEnregistre.id ? produitEnregistre : produit)
+        return actualises.sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+      })
+      setMessageAction(produitEnEdition === null ? 'Le produit a été ajouté au catalogue.' : 'Les modifications du produit ont été enregistrées.')
+      reinitialiserFormulaireProduit()
+
+      // Une photo remplacée n'est supprimée qu'après la réussite de la mise à jour en base.
+      if (produitPrecedent && produitPrecedent.image !== image) {
+        try {
+          await supprimerImageProduit(produitPrecedent.image)
+        } catch {
+          setErreurAction('Le produit est enregistré, mais son ancienne photo n’a pas pu être supprimée du stockage.')
+        }
+      }
+    } catch (error) {
+      let detail = error instanceof Error ? ` Détail : ${error.message}` : ''
+      if (nouvelleImageTeleversee) {
+        try {
+          await supprimerImageProduit(nouvelleImageTeleversee)
+        } catch {
+          detail += ' La photo envoyée n’a pas pu être nettoyée du stockage.'
+        }
+      }
+      setErreurAction(`Le produit n’a pas pu être enregistré. Si vous envoyez une photo, vérifiez que la migration du stockage a été appliquée.${detail}`)
+    } finally {
+      setActionEnCours(null)
+    }
+  }
+
+  const confirmerSuppressionProduit = async () => {
+    if (!produitASupprimer) return
+    const produit = produitASupprimer
+    setActionEnCours(`produit-suppression-${produit.id}`)
+    setErreurAction('')
+    setMessageAction('')
+
+    try {
+      await supprimerProduit(produit.id)
+      setProduits((valeurs) => valeurs.filter((item) => item.id !== produit.id))
+      setProduitASupprimer(null)
+      setMessageAction(`« ${produit.name} » a été supprimé du catalogue.`)
+      if (produitEnEdition === produit.id) reinitialiserFormulaireProduit()
+
+      try {
+        await supprimerImageProduit(produit.image)
+      } catch {
+        setErreurAction('Le produit est supprimé, mais sa photo n’a pas pu être supprimée du stockage.')
+      }
+    } catch (error) {
+      setErreurAction(`Le produit n’a pas pu être supprimé. Vérifiez les règles RLS puis réessayez.${error instanceof Error ? ` Détail : ${error.message}` : ''}`)
+    } finally {
+      setActionEnCours(null)
+    }
+  }
 
   const changerStatut = async (id: number, statut: string) => {
     setActionEnCours(`commande-${id}`)
@@ -534,10 +726,10 @@ export default function Admin() {
 
         {/* ───── ONGLETS ───── */}
         <div className="seneora-admin-tabs" role="tablist" aria-label="Sections du tableau de bord">
-          {(['stats', 'commandes', 'livraisons', 'notifications', 'messages'] as const).map((o) => (
+          {(['stats', 'produits', 'commandes', 'livraisons', 'notifications', 'messages'] as const).map((o) => (
             <button key={o} onClick={() => setOnglet(o)} aria-selected={onglet === o} role="tab"
               className={onglet === o ? 'is-active' : ''}>
-              {o === 'stats' ? 'Vue générale' : o === 'commandes' ? 'Commandes' : o === 'livraisons' ? `Livraisons${livraisons.length ? ` (${livraisons.length})` : ''}` : o === 'notifications' ? 'Alertes' : 'Messages'}
+              {o === 'stats' ? 'Vue générale' : o === 'produits' ? `Produits${produits.length ? ` (${produits.length})` : ''}` : o === 'commandes' ? 'Commandes' : o === 'livraisons' ? `Livraisons${livraisons.length ? ` (${livraisons.length})` : ''}` : o === 'notifications' ? 'Alertes' : 'Messages'}
               {o === 'notifications' && notificationsNonLues > 0 && (
                 <span className="seneora-admin-tab-count">{notificationsNonLues}</span>
               )}
@@ -554,6 +746,118 @@ export default function Admin() {
           </div>
         ) : (
           <>
+            {/* Chaque modification passe par le client Supabase connecté et ses règles RLS admin. */}
+            {onglet === 'produits' && (
+              <section className="seneora-admin-products" aria-label="Gestion des produits">
+                <form className="seneora-admin-product-form" onSubmit={(event) => void enregistrerProduit(event)}>
+                  <div className="seneora-admin-product-form-heading">
+                    <div>
+                      <p className="seneora-eyebrow">{produitEnEdition === null ? 'NOUVEAU PRODUIT' : 'MODIFICATION'}</p>
+                      <h2>{produitEnEdition === null ? 'Ajouter au catalogue' : 'Modifier le produit'}</h2>
+                      <p>Renseignez tous les détails visibles dans la boutique. Les changements sont enregistrés directement depuis ce tableau de bord.</p>
+                    </div>
+                    {produitEnEdition !== null && (
+                      <button type="button" className="seneora-admin-product-secondary" onClick={reinitialiserFormulaireProduit}>
+                        Annuler la modification
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="seneora-admin-product-fields">
+                    <label>Nom du produit
+                      <input required maxLength={120} value={formulaireProduit.name} onChange={(event) => setFormulaireProduit((formulaire) => ({ ...formulaire, name: event.target.value }))} placeholder="Ex. Yara Tous" />
+                    </label>
+                    <label>Prix (FCFA)
+                      <input required type="number" min="0" step="1" value={formulaireProduit.price} onChange={(event) => setFormulaireProduit((formulaire) => ({ ...formulaire, price: event.target.value }))} placeholder="Ex. 15000" />
+                    </label>
+                    <label>Catégorie
+                      <select value={formulaireProduit.categorie} onChange={(event) => setFormulaireProduit((formulaire) => ({ ...formulaire, categorie: event.target.value as Produit['categorie'] }))}>
+                        <option value="Homme">Homme</option>
+                        <option value="Femme">Femme</option>
+                        <option value="Mixte">Mixte</option>
+                      </select>
+                    </label>
+                    <label>Stock disponible
+                      <input required type="number" min="0" step="1" value={formulaireProduit.stock} onChange={(event) => setFormulaireProduit((formulaire) => ({ ...formulaire, stock: event.target.value }))} />
+                    </label>
+                    <label className="seneora-admin-product-description">Description
+                      <textarea required rows={4} maxLength={2000} value={formulaireProduit.description} onChange={(event) => setFormulaireProduit((formulaire) => ({ ...formulaire, description: event.target.value }))} placeholder="Décrivez la fragrance, ses notes et ses particularités." />
+                    </label>
+                    <label>Photo du produit
+                      <input
+                        ref={fichierImageInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={(event) => {
+                          const fichier = event.target.files?.[0] ?? null
+                          setFichierImageProduit(fichier)
+                        }}
+                      />
+                      <small>Formats JPEG, PNG ou WebP. Taille maximale : 5 Mo.</small>
+                    </label>
+                    <label>Ou adresse URL de la photo
+                      <input type="text" maxLength={2048} value={formulaireProduit.image} onChange={(event) => setFormulaireProduit((formulaire) => ({ ...formulaire, image: event.target.value }))} placeholder="https://… ou /images_Parf/…" />
+                      <small>Si un fichier est choisi, il remplace cette URL lors de l’enregistrement.</small>
+                    </label>
+                  </div>
+
+                  {apercuImageProduit && (
+                    <div className="seneora-admin-product-preview">
+                      <img src={apercuImageProduit} alt="Aperçu de la photo du produit" />
+                      <span>Aperçu de la photo</span>
+                    </div>
+                  )}
+
+                  <div className="seneora-admin-product-form-actions">
+                    <button type="submit" className="seneora-admin-product-primary" disabled={actionEnCours !== null}>
+                      {actionEnCours === 'produit-enregistrement' ? 'Enregistrement…' : produitEnEdition === null ? 'Ajouter le produit' : 'Enregistrer les modifications'}
+                    </button>
+                  </div>
+                </form>
+
+                <div className="seneora-admin-products-list-heading">
+                  <div>
+                    <p className="seneora-eyebrow">CATALOGUE</p>
+                    <h2>Produits enregistrés</h2>
+                  </div>
+                  <span>{produits.length} produit{produits.length === 1 ? '' : 's'}</span>
+                </div>
+
+                {chargementProduits ? (
+                  <p className="seneora-admin-loading" role="status">Chargement du catalogue…</p>
+                ) : erreurProduits ? (
+                  <div className="seneora-admin-alert" role="alert">
+                    <span>{erreurProduits}</span>
+                    <button type="button" onClick={() => setTentativeChargementProduits((valeur) => valeur + 1)}>Réessayer</button>
+                  </div>
+                ) : produits.length === 0 ? (
+                  <p className="seneora-admin-empty">Aucun produit pour le moment. Utilisez le formulaire ci-dessus pour commencer le catalogue.</p>
+                ) : (
+                  <div className="seneora-admin-products-list">
+                    {produits.map((produit) => (
+                      <article key={produit.id} className="seneora-admin-product-card">
+                        <img src={produit.image} alt={produit.name} />
+                        <div className="seneora-admin-product-card-info">
+                          <span>{produit.categorie} · Stock : {produit.stock}</span>
+                          <h3>{produit.name}</h3>
+                          <strong>{Number(produit.price).toLocaleString('fr-FR')} FCFA</strong>
+                          <p>{produit.description}</p>
+                        </div>
+                        <div className="seneora-admin-product-card-actions">
+                          <button type="button" className="seneora-admin-product-secondary" disabled={actionEnCours !== null} onClick={() => preparerModificationProduit(produit)}>
+                            Modifier
+                          </button>
+                          <button type="button" className="seneora-admin-product-delete" disabled={actionEnCours !== null} onClick={() => setProduitASupprimer(produit)}>
+                            Supprimer
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
             {/* ───── VUE GÉNÉRALE ───── */}
             {onglet === 'stats' && (
               <div className="seneora-admin-overview">
@@ -838,6 +1142,23 @@ export default function Admin() {
           busy={actionEnCours === `annulation-${commandeAnnulationSelectionnee.id}`}
           onCancel={() => setCommandeAnnulationSelectionnee(null)}
           onConfirm={() => void confirmerAnnulationAdmin()}
+        />
+      )}
+      {produitASupprimer && (
+        <ConfirmationDialog
+          title={`Supprimer « ${produitASupprimer.name} » ?`}
+          description={(
+            <>
+              <p>Cette action retire définitivement ce produit du catalogue de la boutique.</p>
+              <p>La photo envoyée dans le stockage SENEORA sera également supprimée. Les photos hébergées ailleurs ne sont pas modifiées.</p>
+            </>
+          )}
+          confirmLabel="Supprimer le produit"
+          cancelLabel="Garder le produit"
+          busyLabel="Suppression en cours…"
+          busy={actionEnCours === `produit-suppression-${produitASupprimer.id}`}
+          onCancel={() => setProduitASupprimer(null)}
+          onConfirm={() => void confirmerSuppressionProduit()}
         />
       )}
     </div>
