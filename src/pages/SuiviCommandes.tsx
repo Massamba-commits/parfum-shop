@@ -51,6 +51,7 @@ const libellesPaiement: Record<string, string> = {
 
 const libellesModePaiement: Record<string, string> = {
   paytech: 'En ligne avec PayTech',
+  naboopay: 'En ligne avec NabooPay',
   cash_on_delivery: 'Espèces à la livraison',
   mobile_money_on_delivery: 'Mobile money à la livraison',
 }
@@ -180,10 +181,11 @@ export default function SuiviCommandes() {
           : adminEmailEnvoye
             ? 'Votre commande est annulée et SENEORA a été notifiée, mais l’e-mail de confirmation n’a pas pu vous être envoyé.'
             : 'Votre commande est annulée, mais les e-mails de notification n’ont pas pu être envoyés. Contactez SENEORA pour confirmer.'
+      const prestataire = commande.payment_method === 'naboopay' ? 'NabooPay' : 'PayTech'
       const messageRemboursement = data.paymentRequiresManualRefund === true
-        ? ' Le remboursement PayTech doit encore être traité manuellement par SENEORA.'
+        ? ` Le remboursement ${prestataire} doit encore être traité manuellement par SENEORA.`
         : commande.payment_status === 'pending'
-          ? ' Si vous aviez déjà validé le paiement PayTech, contactez SENEORA pour vérifier la transaction.'
+          ? ` Si vous aviez déjà validé le paiement ${prestataire}, contactez SENEORA pour vérifier la transaction.`
           : ''
       setRetoursAnnulation((valeurs) => ({
         ...valeurs,
@@ -255,11 +257,11 @@ export default function SuiviCommandes() {
                   {commande.payment_method && <><span>Mode</span><strong>{libellesModePaiement[commande.payment_method] || commande.payment_method}</strong></>}
                 </div>
 
-                {/* Le statut pending signifie que PayTech n'a pas encore confirmé le paiement. */}
-                {paiementEnAttente && <div className="seneora-tracking-payment-notice is-pending" role="status"><strong>Paiement en attente de confirmation</strong><p>Nous attendons la confirmation de PayTech. Votre commande sera préparée dès que le paiement sera validé. Si vous venez de payer, patientez quelques instants puis actualisez cette page.</p></div>}
+                {/* Les webhooks du prestataire confirment les paiements en ligne. */}
+                {paiementEnAttente && <div className="seneora-tracking-payment-notice is-pending" role="status"><strong>Paiement en attente de confirmation</strong><p>Nous attendons la confirmation du prestataire. Votre commande sera préparée dès que le paiement sera validé. Si vous venez de payer, patientez quelques instants puis actualisez cette page.</p></div>}
                 {paiementAReception && <div className="seneora-tracking-payment-notice is-pending" role="status"><strong>Règlement à la réception</strong><p>Le total de {formaterMontant(commande.total)} sera à régler au livreur {commande.payment_method === 'cash_on_delivery' ? 'en espèces' : 'par mobile money'} après réception de la commande.</p></div>}
-                {commande.statut === 'annulée' && <div className="seneora-tracking-payment-notice is-failed" role="status"><strong>Commande annulée</strong><p>{paiementConfirme ? 'Le paiement PayTech est toujours enregistré comme payé. SENEORA doit traiter le remboursement manuellement.' : 'Cette commande ne sera pas préparée.'}</p></div>}
-                {commande.statut !== 'annulée' && paiementConfirme && <div className="seneora-tracking-payment-notice is-paid" role="status"><strong>Paiement confirmé</strong><p>{commande.payment_method === 'paytech' ? 'Votre paiement en ligne est validé par PayTech.' : 'SENEORA a confirmé la réception de votre paiement à la livraison.'} La boutique peut maintenant préparer votre commande.</p></div>}
+                {commande.statut === 'annulée' && <div className="seneora-tracking-payment-notice is-failed" role="status"><strong>Commande annulée</strong><p>{paiementConfirme ? 'Le paiement en ligne est toujours enregistré comme payé. SENEORA doit traiter le remboursement manuellement.' : 'Cette commande ne sera pas préparée.'}</p></div>}
+                {commande.statut !== 'annulée' && paiementConfirme && <div className="seneora-tracking-payment-notice is-paid" role="status"><strong>Paiement confirmé</strong><p>{['paytech', 'naboopay'].includes(commande.payment_method || '') ? `Votre paiement en ligne est validé par ${commande.payment_method === 'naboopay' ? 'NabooPay' : 'PayTech'}.` : 'SENEORA a confirmé la réception de votre paiement à la livraison.'} La boutique peut maintenant préparer votre commande.</p></div>}
                 {commande.statut !== 'annulée' && paiementEchoue && <div className="seneora-tracking-payment-notice is-failed" role="status"><strong>Paiement non confirmé</strong><p>Cette commande n’a pas été validée. Contactez SENEORA avant de repasser commande afin d’éviter un doublon.</p></div>}
 
                 <section className="seneora-tracking-delivery" aria-label={`Suivi de livraison de la commande ${commande.id}`}>
@@ -314,10 +316,10 @@ export default function SuiviCommandes() {
             <>
               <p>Cette annulation est définitive. SENEORA sera avertie et un e-mail de confirmation vous sera envoyé.</p>
               {['paid', 'completed'].includes(commandeAnnulation.payment_status || '') && (
-                <p className="is-warning">Le paiement PayTech est déjà confirmé. L’annulation ne déclenche pas automatiquement le remboursement ; SENEORA devra le traiter manuellement.</p>
+                <p className="is-warning">Le paiement en ligne est déjà confirmé. L’annulation ne déclenche pas automatiquement le remboursement ; SENEORA devra le traiter manuellement auprès du prestataire.</p>
               )}
               {commandeAnnulation.payment_status === 'pending' && (
-                <p className="is-warning">Si vous avez déjà validé le paiement PayTech, SENEORA devra vérifier la transaction avant tout remboursement.</p>
+                <p className="is-warning">Si vous avez déjà validé le paiement en ligne, SENEORA devra vérifier la transaction avant tout remboursement.</p>
               )}
             </>
           )}

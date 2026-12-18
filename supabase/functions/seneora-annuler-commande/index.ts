@@ -108,10 +108,11 @@ Deno.serve(async (request: Request) => {
   const nomClient = typeof compteClient?.user?.user_metadata?.nom === 'string' ? compteClient.user.user_metadata.nom : 'Client SENEORA'
   const total = formaterMontant(Number(commande.total) || 0)
   const remboursementManuel = annulation.payment_requires_manual_refund === true
+  const prestataire = commande.payment_method === 'naboopay' ? 'NabooPay' : 'PayTech'
   const messageRemboursement = remboursementManuel
-    ? 'Le paiement PayTech est confirmé : un membre de SENEORA doit traiter le remboursement manuellement dans PayTech.'
+    ? `Le paiement en ligne est confirmé : un membre de SENEORA doit traiter le remboursement manuellement auprès de ${prestataire}.`
     : commande.payment_status === 'pending'
-      ? 'Si vous aviez déjà validé le paiement sur PayTech, contactez SENEORA afin que le statut de la transaction soit vérifié.'
+      ? `Si vous aviez déjà validé le paiement sur ${prestataire}, contactez SENEORA afin que le statut de la transaction soit vérifié.`
       : ''
   const sujet = `Annulation de la commande SENEORA #${commandeId}`
   const lienSuivi = Deno.env.get('SITE_URL')?.replace(/\/$/, '')
@@ -163,10 +164,10 @@ Deno.serve(async (request: Request) => {
     `Articles : ${resumeArticles}.`,
     `Total : ${total}.`,
     messageRemboursement,
-    commande.payment_status === 'pending' ? 'Vérifier également dans PayTech qu’aucun paiement n’a été capturé après l’annulation.' : '',
+    commande.payment_status === 'pending' ? `Vérifier également auprès de ${prestataire} qu’aucun paiement n’a été capturé après l’annulation.` : '',
   ].filter(Boolean).join('\n')
   const lienClient = emailClient ? `<a href="mailto:${escapeHtml(emailClient)}">${escapeHtml(emailClient)}</a>` : 'e-mail indisponible'
-  const htmlAdmin = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.6"><main style="max-width:560px;margin:auto;padding:20px;background:#fff;border:1px solid #e9e1d9"><p style="color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA · ADMINISTRATION</p><h1 style="color:#4b172b;font-size:20px">Commande annulée</h1><p>Client : ${escapeHtml(nomClient)} · ${lienClient}</p>${htmlCommun}${commande.payment_status === 'pending' ? '<p>Vérifier dans PayTech qu’aucun paiement n’a été capturé après l’annulation.</p>' : ''}</main></body></html>`
+  const htmlAdmin = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.6"><main style="max-width:560px;margin:auto;padding:20px;background:#fff;border:1px solid #e9e1d9"><p style="color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA · ADMINISTRATION</p><h1 style="color:#4b172b;font-size:20px">Commande annulée</h1><p>Client : ${escapeHtml(nomClient)} · ${lienClient}</p>${htmlCommun}${commande.payment_status === 'pending' ? `<p>Vérifier auprès de ${escapeHtml(prestataire)} qu’aucun paiement n’a été capturé après l’annulation.</p>` : ''}</main></body></html>`
 
   const [customerEmailSent, adminEmailSent] = await Promise.all([
     emailClient

@@ -422,10 +422,11 @@ export default function Admin() {
       const messageEmail = data.customerEmailSent === true
         ? 'Le client a été averti par e-mail.'
         : 'La commande est annulée, mais l’e-mail au client n’a pas été envoyé : contactez-le directement.'
+      const prestataire = commande.payment_method === 'naboopay' ? 'NabooPay' : 'PayTech'
       const messageRemboursement = data.paymentRequiresManualRefund === true
-        ? ' Le remboursement PayTech reste à traiter manuellement.'
+        ? ` Le remboursement ${prestataire} reste à traiter manuellement.`
         : commande.payment_status === 'pending'
-          ? ' Vérifiez également dans PayTech qu’aucun paiement n’a été capturé après l’annulation.'
+          ? ` Vérifiez également auprès de ${prestataire} qu’aucun paiement n’a été capturé après l’annulation.`
           : ''
       setMessageAction(`${messageEmail}${messageRemboursement}`)
     } catch {
@@ -442,10 +443,11 @@ export default function Admin() {
     setCommandeAnnulationSelectionnee(null)
   }
 
-  // À utiliser uniquement après confirmation du remboursement dans PayTech.
+  // À utiliser uniquement après confirmation du remboursement chez le prestataire.
   const marquerPaiementRembourse = async (commande: Commande) => {
-    if (commande.payment_status !== 'paid' || commande.payment_method !== 'paytech') return
-    const confirmation = window.confirm(`Confirmer que le remboursement de la commande #${commande.id} est terminé dans PayTech ?`)
+    if (commande.payment_status !== 'paid' || !['paytech', 'naboopay'].includes(commande.payment_method || '')) return
+    const prestataire = commande.payment_method === 'naboopay' ? 'NabooPay' : 'PayTech'
+    const confirmation = window.confirm(`Confirmer que le remboursement de la commande #${commande.id} est terminé chez ${prestataire} ?`)
     if (!confirmation) return
 
     setActionEnCours(`remboursement-${commande.id}`)
@@ -909,7 +911,7 @@ export default function Admin() {
               <section className="seneora-admin-filters" aria-label="Filtres des commandes">
                 <label className="seneora-admin-filter-search">Rechercher<input type="search" value={rechercheCommandes} onChange={(event) => setRechercheCommandes(event.target.value)} placeholder="N° commande ou produit" /></label>
                 <label>Statut de commande<select value={statutCommandeFiltre} onChange={(event) => setStatutCommandeFiltre(event.target.value)}><option value="tous">Tous les statuts</option>{['en attente', 'confirmée', 'expédiée', 'livrée', 'annulée'].map((statut) => <option key={statut} value={statut}>{statut}</option>)}</select></label>
-                <label>Paiement<select value={paiementCommandeFiltre} onChange={(event) => setPaiementCommandeFiltre(event.target.value)}><option value="tous">Tous les paiements</option><option value="paid">Payé</option><option value="pending">En attente PayTech</option><option value="due_on_delivery">À payer à la livraison</option><option value="failed">Échoué</option><option value="cancelled">Annulé</option><option value="refunded">Remboursé</option><option value="untracked">À vérifier</option></select></label>
+                <label>Paiement<select value={paiementCommandeFiltre} onChange={(event) => setPaiementCommandeFiltre(event.target.value)}><option value="tous">Tous les paiements</option><option value="paid">Payé</option><option value="pending">En attente</option><option value="due_on_delivery">À payer à la livraison</option><option value="failed">Échoué</option><option value="cancelled">Annulé</option><option value="refunded">Remboursé</option><option value="untracked">À vérifier</option></select></label>
                 <label>Du<input type="date" value={dateCommandeDebut} onChange={(event) => setDateCommandeDebut(event.target.value)} /></label>
                 <label>Au<input type="date" value={dateCommandeFin} onChange={(event) => setDateCommandeFin(event.target.value)} /></label>
                 <button type="button" className="seneora-admin-filter-reset" onClick={effacerFiltresCommandes}>Effacer</button>
@@ -934,8 +936,8 @@ export default function Admin() {
                         <td className="px-4 py-3 font-bold text-gray-700">#{c.id}</td>
                         <td className="px-4 py-3 text-gray-500">{c.items?.length || 0} article(s)</td>
                         <td className="px-4 py-3 font-bold text-pink-600">{Number(c.total).toLocaleString('fr-FR')} FCFA</td>
-                        <td className="px-4 py-3">{c.payment_status === 'paid' ? 'Payé' : c.payment_status === 'pending' ? 'En attente PayTech' : c.payment_status === 'due_on_delivery' ? 'À payer à la livraison' : c.payment_status === 'failed' ? 'Échoué' : c.payment_status === 'cancelled' ? 'Annulé' : c.payment_status === 'refunded' ? 'Remboursé' : 'À vérifier'}</td>
-                        <td className="px-4 py-3">{c.payment_method === 'paytech' ? 'PayTech en ligne' : c.payment_method === 'cash_on_delivery' ? 'Espèces à la livraison' : c.payment_method === 'mobile_money_on_delivery' ? 'Mobile money à la livraison' : 'Non renseigné'}</td>
+                        <td className="px-4 py-3">{c.payment_status === 'paid' ? 'Payé' : c.payment_status === 'pending' ? 'En attente' : c.payment_status === 'due_on_delivery' ? 'À payer à la livraison' : c.payment_status === 'failed' ? 'Échoué' : c.payment_status === 'cancelled' ? 'Annulé' : c.payment_status === 'refunded' ? 'Remboursé' : 'À vérifier'}</td>
+                        <td className="px-4 py-3">{c.payment_method === 'naboopay' ? 'NabooPay en ligne' : c.payment_method === 'paytech' ? 'PayTech en ligne' : c.payment_method === 'cash_on_delivery' ? 'Espèces à la livraison' : c.payment_method === 'mobile_money_on_delivery' ? 'Mobile money à la livraison' : 'Non renseigné'}</td>
                         <td className="px-4 py-3 text-gray-400">{new Date(c.date).toLocaleDateString('fr-FR')}</td>
                         <td className="px-4 py-3">
                           <span className={`${statutCouleur[c.statut] || 'seneora-status seneora-status-attente'}`}>
@@ -1128,11 +1130,11 @@ export default function Admin() {
           description={(
             <>
               <p>La commande sera annulée, le stock réservé sera restitué et le client recevra un e-mail. Cette action est disponible uniquement avant la prise en charge par le livreur.</p>
-              {['paid', 'completed'].includes(commandeAnnulationSelectionnee.payment_status || '') && commandeAnnulationSelectionnee.payment_method === 'paytech' && (
-                <p className="is-warning">Le paiement PayTech est confirmé. Le remboursement devra être effectué manuellement dans PayTech après l’annulation.</p>
+              {['paid', 'completed'].includes(commandeAnnulationSelectionnee.payment_status || '') && ['paytech', 'naboopay'].includes(commandeAnnulationSelectionnee.payment_method || '') && (
+                <p className="is-warning">Le paiement en ligne est confirmé. Le remboursement devra être effectué auprès du prestataire après l’annulation.</p>
               )}
               {commandeAnnulationSelectionnee.payment_status === 'pending' && (
-                <p className="is-warning">Vérifiez dans PayTech qu’aucun paiement n’a été capturé si le client avait déjà commencé le paiement.</p>
+                <p className="is-warning">Vérifiez auprès du prestataire qu’aucun paiement n’a été capturé si le client avait déjà commencé le paiement.</p>
               )}
             </>
           )}

@@ -19,7 +19,7 @@ export default function Panier() {
   const [commandeEnregistree, setCommandeEnregistree] = useState<number | null>(null)
   const [erreursLivraison, setErreursLivraison] = useState<Partial<Record<keyof DetailsLivraison, string>>>({})
   const [livraison, setLivraison] = useState<DetailsLivraison>({ nom: '', telephone: '', region: '', commune: '', adresse: '', instructions: '' })
-  const [modePaiement, setModePaiement] = useState<ModePaiement>('paytech')
+  const [modePaiement, setModePaiement] = useState<ModePaiement>('naboopay')
 
   const fraisLivraison = livraison.region ? livraison.region === 'Dakar' ? 2000 : 3000 : null
   const totalFinal = totalPrix + (fraisLivraison ?? 0)
@@ -66,18 +66,20 @@ export default function Panier() {
       setErreurCommande(message.includes('invalid_delivery_phone')
         ? 'Le numéro de téléphone doit être un numéro sénégalais valide, avec 9 chiffres et éventuellement le préfixe +221.'
         : message.includes('payment_service_not_configured')
-          ? 'Les clés PayTech ou l’adresse du site ne sont pas encore enregistrées dans Supabase.'
-          : message.includes('function not found') || message.includes('paytech-create-checkout') || message.includes('failed to send a request')
-            ? 'La fonction de paiement PayTech n’est pas encore déployée dans Supabase.'
+          ? 'La clé NabooPay ou l’adresse du site ne sont pas encore enregistrées dans Supabase.'
+          : message.includes('function not found') || message.includes('naboopay-create-checkout') || message.includes('failed to send a request')
+            ? 'La fonction de paiement NabooPay n’est pas encore déployée dans Supabase.'
             : message.includes('payment_provider_rejected_request')
-              ? 'PayTech a refusé la demande. Vérifie les clés API et le mode test dans Supabase, puis consulte les journaux de la fonction.'
+              ? 'NabooPay a refusé la demande. Vérifie la clé API dans Supabase et consulte les journaux de la fonction.'
               : message.includes('payment_provider_unavailable')
-                ? 'PayTech ne répond pas pour le moment. Réessaie plus tard.'
+                ? 'NabooPay ne répond pas ou la demande n’a pas pu être confirmée. Consulte Mes commandes avant de réessayer afin d’éviter un paiement en double.'
+                : message.includes('payment_provider_invalid_response') || message.includes('checkout_created_but_not_saved')
+                  ? 'NabooPay a peut-être créé le paiement, mais le site n’a pas pu le confirmer. Consulte Mes commandes et contacte SENEORA avant de réessayer.'
                 : message.includes('order_could_not_be_created')
-                  ? 'La migration PayTech ou livraison manque dans Supabase, ou les informations de commande sont invalides.'
+                  ? 'La migration NabooPay ou livraison manque dans Supabase, ou les informations de commande sont invalides.'
                   : message.includes('stock') || message.includes('insufficient_stock')
                     ? 'Le stock a changé. Modifie les quantités du panier puis réessaie.'
-                    : 'Le paiement n’a pas pu être préparé. Dans Supabase, ouvre Edge Functions → paytech-create-checkout → Logs pour voir la cause exacte.')
+                    : 'Le paiement n’a pas pu être préparé. Dans Supabase, ouvre Edge Functions → naboopay-create-checkout → Logs pour voir la cause exacte.')
     } finally {
       setLoading(false)
     }
@@ -125,7 +127,7 @@ export default function Panier() {
           </div>
           <div className="seneora-summary-lines"><div><span>Sous-total</span><strong>{prix(totalPrix)}</strong></div><div><span>Livraison</span><strong>{fraisLivraison === null ? 'À calculer' : prix(fraisLivraison)}</strong></div></div>
           <p className="seneora-shipping-note">{fraisLivraison === null ? 'Choisissez une région pour calculer les frais : 2 000 FCFA à Dakar, 3 000 FCFA ailleurs au Sénégal.' : livraison.region === 'Dakar' ? 'Livraison dans la région de Dakar : 2 000 FCFA.' : 'Livraison hors de la région de Dakar : 3 000 FCFA.'}</p>
-          <div className="seneora-summary-total"><span>{modePaiement === 'paytech' ? 'Total à payer en ligne' : 'Total à régler à la réception'}</span><strong>{prix(totalFinal)}</strong></div>
+          <div className="seneora-summary-total"><span>{modePaiement === 'naboopay' ? 'Total à payer en ligne' : 'Total à régler à la réception'}</span><strong>{prix(totalFinal)}</strong></div>
           {user && <form id="seneora-delivery-checkout" className="seneora-delivery-form" onSubmit={(event) => { event.preventDefault(); void commander() }}>
             <p className="seneora-eyebrow">COORDONNÉES DE LIVRAISON</p>
             <p className="seneora-delivery-hint">Ces coordonnées sont celles de la personne qui recevra le colis.</p>
@@ -138,16 +140,16 @@ export default function Panier() {
             <label>Instructions au livreur<input name="instructions" value={livraison.instructions} onChange={(event) => modifierLivraison('instructions', event.target.value)} placeholder="Repère, étage, heure souhaitée…" /></label>
             <fieldset className="seneora-payment-choice">
               <legend>Mode de paiement *</legend>
-              <label><input type="radio" name="modePaiement" value="paytech" checked={modePaiement === 'paytech'} onChange={() => setModePaiement('paytech')} /> Payer maintenant en ligne (PayTech)</label>
+              <label><input type="radio" name="modePaiement" value="naboopay" checked={modePaiement === 'naboopay'} onChange={() => setModePaiement('naboopay')} /> Payer en ligne (Wave ou Orange Money via NabooPay)</label>
               <label><input type="radio" name="modePaiement" value="cash_on_delivery" checked={modePaiement === 'cash_on_delivery'} onChange={() => setModePaiement('cash_on_delivery')} /> Payer en espèces à la réception</label>
               <label><input type="radio" name="modePaiement" value="mobile_money_on_delivery" checked={modePaiement === 'mobile_money_on_delivery'} onChange={() => setModePaiement('mobile_money_on_delivery')} /> Payer par mobile money à la réception</label>
             </fieldset>
             {erreurCommande && <p className="seneora-form-error" role="alert">{erreurCommande}</p>}
           </form>}
-          <p className="seneora-order-note">{user ? modePaiement === 'paytech' ? 'Le paiement en ligne sera confirmé par PayTech avant la préparation de la commande.' : 'Le règlement sera effectué au livreur après réception de la commande. Le paiement sera confirmé manuellement par SENEORA.' : 'Connectez-vous ou créez un compte pour enregistrer vos coordonnées et suivre votre commande.'}</p>
+          <p className="seneora-order-note">{user ? modePaiement === 'naboopay' ? 'Le paiement NabooPay sera confirmé avant la préparation de la commande.' : 'Le règlement sera effectué au livreur après réception de la commande. Le paiement sera confirmé manuellement par SENEORA.' : 'Connectez-vous ou créez un compte pour enregistrer vos coordonnées et suivre votre commande.'}</p>
           <a className="seneora-cart-help" href={SENEORA_WHATSAPP_URL} target="_blank" rel="noreferrer">Une question sur la livraison ? Écrivez-nous sur WhatsApp.</a>
           {user
-            ? <button className="seneora-order-button" type="submit" form="seneora-delivery-checkout" disabled={loading}>{loading ? 'Enregistrement en cours…' : modePaiement === 'paytech' ? 'Continuer vers le paiement sécurisé' : 'Confirmer la commande'}<span aria-hidden="true">↗</span></button>
+            ? <button className="seneora-order-button" type="submit" form="seneora-delivery-checkout" disabled={loading}>{loading ? 'Enregistrement en cours…' : modePaiement === 'naboopay' ? 'Continuer vers le paiement sécurisé' : 'Confirmer la commande'}<span aria-hidden="true">↗</span></button>
             : <button className="seneora-order-button" type="button" onClick={commander} disabled={loading}>Se connecter pour continuer<span aria-hidden="true">↗</span></button>}
         </aside>
       </div>
