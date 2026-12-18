@@ -50,7 +50,7 @@ export default function Informations() {
         <h2>Frais de livraison</h2>
         <p>Les frais sont fixes : <strong>2 000 FCFA dans toute la région de Dakar</strong> (Dakar, Pikine, Guédiawaye et Rufisque) et <strong>3 000 FCFA dans les autres régions du Sénégal</strong>. Aucun seuil de livraison gratuite ne s’applique.</p>
         <h2>Modes de paiement</h2>
-        <p>Vous pouvez payer en ligne par PayTech au moment de la commande, ou choisir de régler le livreur après réception, en espèces ou par mobile money. Pour un paiement à la livraison, le règlement est confirmé par SENEORA après vérification.</p>
+        <p>Vous pouvez payer en ligne par NabooPay (Wave ou Orange Money) au moment de la commande, ou choisir de régler le livreur après réception, en espèces ou par mobile money. Pour un paiement à la livraison, le règlement est confirmé par SENEORA après vérification.</p>
         <h2>Suivre une commande</h2>
         <p>Connectez-vous à votre compte et ouvrez <Link to="/mes-commandes">Mes commandes</Link>. Vous y retrouverez l’avancement, le mode de paiement, le statut du règlement et les informations de livraison renseignées par SENEORA. Vous pouvez annuler une commande depuis cette page tant qu’elle n’a pas été prise en charge par le livreur.</p>
         <WhatsAppLink>Nous contacter sur WhatsApp au {SENEORA_WHATSAPP_LABEL}</WhatsAppLink>
@@ -72,10 +72,10 @@ export default function Informations() {
       {valideSection === 'conditions' && <section className="seneora-info-content">
         <h2>Commande et paiement</h2>
         <p>Les prix et totaux sont indiqués en FCFA. Les frais de livraison apparaissent dans le panier avant paiement. Les stocks et montants sont revérifiés par le serveur au moment de la création de la commande.</p>
-        <p>Le client choisit entre le paiement en ligne via PayTech et le paiement à la réception en espèces ou par mobile money. Une commande PayTech n’est considérée comme payée qu’après confirmation vérifiée par PayTech; le simple retour du navigateur ne suffit pas. Pour un paiement à la livraison, SENEORA confirme le règlement après vérification auprès du livreur.</p>
+        <p>Le client choisit entre le paiement en ligne via NabooPay et le paiement à la réception en espèces ou par mobile money. Une commande NabooPay n’est considérée comme payée qu’après confirmation vérifiée par webhook; le simple retour du navigateur ne suffit pas. Pour un paiement à la livraison, SENEORA confirme le règlement après vérification auprès du livreur.</p>
         <p>Les frais sont de 2 000 FCFA dans la région de Dakar et de 3 000 FCFA dans les autres régions du Sénégal; aucun seuil de gratuité ne s’applique.</p>
         <h2>Livraison et service après-vente</h2>
-        <p>Les délais, frais et modalités de suivi sont détaillés dans notre page <Link to="/informations/livraison">Livraison</Link>. Une commande peut être annulée depuis <Link to="/mes-commandes">Mes commandes</Link> avant sa prise en charge par le livreur. Si PayTech a déjà confirmé le paiement, SENEORA devra traiter le remboursement manuellement et vous en informera par e-mail.</p>
+        <p>Les délais, frais et modalités de suivi sont détaillés dans notre page <Link to="/informations/livraison">Livraison</Link>. Une commande peut être annulée depuis <Link to="/mes-commandes">Mes commandes</Link> avant sa prise en charge par le livreur. Si NabooPay a déjà confirmé le paiement, SENEORA devra traiter le remboursement auprès du prestataire et vous en informera par e-mail.</p>
         <p>Les demandes de retour et de remboursement sont expliquées dans <Link to="/informations/retours">Retours et remboursements</Link>.</p>
         <WhatsAppLink>Contacter SENEORA sur WhatsApp au {SENEORA_WHATSAPP_LABEL}</WhatsAppLink>
         <p>Adresse e-mail de contact : <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</p>
@@ -87,7 +87,7 @@ export default function Informations() {
         <h2>Pourquoi elles sont utilisées</h2>
         <p>Ces informations servent à gérer l’accès au compte, préparer et livrer les commandes, afficher le suivi, répondre aux demandes et envoyer les notifications nécessaires à la commande.</p>
         <h2>Prestataires et paiement</h2>
-        <p>Supabase héberge l’authentification et les données de la boutique; PayTech traite le paiement sur sa page sécurisée; Brevo peut envoyer les notifications e-mail. SENEORA ne demande ni ne stocke les numéros complets de carte bancaire dans le site.</p>
+        <p>Supabase héberge l’authentification et les données de la boutique; NabooPay traite le paiement sur sa page sécurisée; Brevo peut envoyer les notifications e-mail. SENEORA ne demande ni ne stocke les numéros complets de carte bancaire dans le site.</p>
         <h2>Accès et demandes relatives aux données</h2>
         <p>Un client connecté consulte ses propres commandes. Pour demander l’accès, la correction ou la suppression de données, contactez SENEORA. Certaines informations de commande peuvent devoir être conservées pour le suivi ou les obligations applicables.</p>
         <WhatsAppLink>Nous contacter sur WhatsApp au {SENEORA_WHATSAPP_LABEL}</WhatsAppLink>

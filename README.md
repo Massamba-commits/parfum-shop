@@ -1,8 +1,8 @@
 # SENEORA — boutique de parfums
 
-Application web de vente de parfums, en français et en FCFA. Le projet comprend un catalogue, un panier, la création de commandes, le paiement PayTech, le suivi client des livraisons, un espace d’administration et des notifications e-mail de livraison.
+Application web de vente de parfums, en français et en FCFA. Le projet comprend un catalogue, un panier, la création de commandes, le paiement en ligne NabooPay, le suivi client des livraisons, un espace d’administration et des notifications e-mail de livraison.
 
-> Le paiement a été intégré en mode test. Avant d’encaisser de vrais clients, activez le compte marchand PayTech, configurez les clés de production et effectuez une recette complète en production contrôlée.
+> Avant d’encaisser de vrais clients, activez le compte marchand NabooPay, configurez les secrets Supabase et testez le checkout et le webhook de bout en bout.
 
 ## Fonctionnalités
 
@@ -11,24 +11,24 @@ Application web de vente de parfums, en français et en FCFA. Le projet comprend
 - Commande réservée aux clients connectés. Les prix, frais et stocks sont recalculés côté base avant l’enregistrement.
 - Panier guidé en trois étapes (panier, livraison, paiement), avec frais calculés selon la région, coordonnées du destinataire et nom du profil prérempli.
 - Estimation indicative avant paiement : Dakar généralement sous 24 h; hors Dakar environ 3 à 7 jours. Contact direct disponible par WhatsApp et e-mail.
-- Choix du paiement en ligne hébergé par PayTech ou du règlement à la réception en espèces ou par mobile money; la confirmation en ligne repose sur l’IPN PayTech et le paiement reçu est rapproché par l’administration.
-- Si la confirmation PayTech tarde, la page de retour conseille de consulter ses commandes avant de tenter un nouveau paiement.
+- Choix du paiement en ligne hébergé par NabooPay (Wave ou Orange Money) ou du règlement à la réception en espèces ou par mobile money; la confirmation en ligne repose sur un webhook NabooPay signé et vérifié côté serveur.
+- Si la confirmation NabooPay tarde, la page de retour conseille de consulter ses commandes avant de tenter un nouveau paiement.
 - Espace `/mes-commandes` : le client connecté voit ses propres commandes, leur paiement, l’avancement de la livraison, l’estimation et les coordonnées du livreur renseignées; il peut annuler avant la prise en charge par le livreur, avec e-mails au client et à SENEORA.
 - Contact avec enregistrement du message; depuis une commande, le formulaire peut inclure sa référence. Pour les clients connectés, une Edge Function Brevo envoie aussi une notification à l’adresse de contact SENEORA, avec réponse directe au client.
 - Pages d’informations accessibles depuis le pied de page : livraison, retours/remboursements, conditions de vente et confidentialité.
-- Administration `/admin` : aperçu, commandes, livraisons, alertes persistantes d’annulation et messages; les nouvelles alertes client sont enregistrées dans Supabase avec compteur non lu et action de lecture; filtres par recherche et statut, paiement et dates pour les commandes, recherche/statut pour les livraisons; annulation sécurisée avant prise en charge, mise à jour de statut, transporteur, suivi, livreur et estimation; confirmation manuelle du paiement à la réception après livraison et, après confirmation finale dans PayTech, marquage manuel d’un remboursement.
+- Administration `/admin` : aperçu, commandes, livraisons, alertes persistantes d’annulation et messages; les nouvelles alertes client sont enregistrées dans Supabase avec compteur non lu et action de lecture; filtres par recherche et statut, paiement et dates pour les commandes, recherche/statut pour les livraisons; annulation sécurisée avant prise en charge, mise à jour de statut, transporteur, suivi, livreur et estimation; confirmation manuelle du paiement à la réception après livraison et marquage manuel d’un remboursement après confirmation auprès du prestataire.
 - Dans l’administration des livraisons, les informations sont enregistrées avec le bouton « Confirmer les informations »; le changement de statut est bloqué tant que les champs modifiés n’ont pas été confirmés. L’e-mail de statut affiche le nom et le téléphone du livreur s’ils sont renseignés.
 - Notification e-mail au client quand le statut de livraison change, envoyée par une fonction Supabase et l’API transactionnelle Brevo.
 
 ## Technologies
 
-React 19, TypeScript, Vite, React Router, Tailwind CSS, Supabase (Auth, PostgreSQL, RLS et Edge Functions), PayTech et Brevo. Le déploiement web est prévu pour Vercel; `vercel.json` redirige les routes de l’application vers son point d’entrée SPA.
+React 19, TypeScript, Vite, React Router, Tailwind CSS, Supabase (Auth, PostgreSQL, RLS et Edge Functions), NabooPay et Brevo. Le déploiement web est prévu pour Vercel; `vercel.json` redirige les routes de l’application vers son point d’entrée SPA.
 
 ## Prérequis
 
 - Node.js compatible avec la version courante de Vite et npm.
 - Un projet Supabase.
-- Un compte PayTech si vous activez le paiement en ligne (les essais sont possibles en mode test); le paiement à la réception est aussi proposé.
+- Un compte marchand NabooPay configuré pour accepter Wave et Orange Money; le paiement à la réception est aussi proposé.
 - Un compte Brevo avec expéditeur vérifié si vous voulez envoyer les notifications de livraison.
 - Supabase CLI pour déployer les Edge Functions.
 
@@ -45,7 +45,7 @@ VITE_SUPABASE_URL=https://<project-ref>.supabase.co
 VITE_SUPABASE_KEY=<publishable-ou-anon-key>
 ```
 
-La clé du navigateur doit être la clé publishable/anon. Ne mettez jamais `service_role`, `sb_secret_*`, une clé PayTech, une clé Brevo ou une clé SMTP dans une variable `VITE_*`. Ne commitez pas `.env`.
+La clé du navigateur doit être la clé publishable/anon. Ne mettez jamais `service_role`, `sb_secret_*`, une clé NabooPay, une clé PayTech historique, une clé Brevo ou une clé SMTP dans une variable `VITE_*`. Ne commitez pas `.env`.
 
 Puis démarrez le serveur :
 
@@ -68,7 +68,11 @@ Pour un projet neuf, ouvrez **SQL Editor** dans Supabase et exécutez dans cet o
 5. `supabase/migrations/202611300002_estimation_livraison.sql`.
 6. `supabase/migrations/202612020001_contact_email_rate_limit.sql`.
 7. `supabase/migrations/202612040001_modes_paiement_livraison.sql`.
-8. Facultatif : `supabase/seed-produits.sql` pour charger le catalogue de démonstration fourni.
+8. `supabase/migrations/202612040002_annulation_client.sql`.
+9. `supabase/migrations/202612040003_annulation_admin.sql`.
+10. `supabase/migrations/202612040004_alertes_annulation_persistantes.sql`.
+11. `supabase/migrations/202612180001_naboopay.sql`.
+12. Facultatif : `supabase/seed-produits.sql` pour charger le catalogue de démonstration fourni.
 
 Si le projet contient déjà des tables ou des migrations appliquées, ne relancez pas aveuglément le script d’installation. Vérifiez l’état du schéma et appliquez uniquement les migrations manquantes, une fois chacune. Faites une sauvegarde avant toute modification de la base de production.
 
@@ -92,10 +96,10 @@ Ajoutez les secrets dans **Supabase → Edge Functions → Secrets** (ou avec la
 
 | Secret | Usage |
 |---|---|
-| `PAYTECH_API_KEY` | Identifiant API PayTech correspondant à l’environnement choisi. |
-| `PAYTECH_API_SECRET` | Secret PayTech utilisé par les fonctions de paiement. |
-| `PAYTECH_MODE` | `test` pendant les essais; `prod` seulement après activation marchande et avec les clés de production. |
-| `SITE_URL` | URL HTTPS publique du site, utilisée pour les retours de paiement. |
+| `NABOOPAY_API_KEY` | Clé API NabooPay avec la portée checkout requise. |
+| `NABOOPAY_WEBHOOK_SECRET` | Secret utilisé pour vérifier la signature HMAC `X-Signature` des webhooks. |
+| `SITE_URL` | URL HTTPS publique du site, utilisée pour les retours du paiement. |
+| `PAYTECH_API_KEY`, `PAYTECH_API_SECRET` | Secrets historiques, à conserver uniquement si des commandes PayTech en attente doivent encore recevoir leur IPN. |
 | `BREVO_API_KEY` | Clé API Brevo autorisée pour l’envoi d’e-mails transactionnels. |
 | `SENEORA_FROM_EMAIL` | Adresse expéditeur vérifiée dans Brevo. |
 | `SENEORA_FROM_NAME` | Nom affiché comme expéditeur; facultatif, valeur par défaut `SENEORA`. |
@@ -108,19 +112,23 @@ Connectez la CLI au projet, puis déployez les fonctions :
 ```bash
 npx supabase login
 npx supabase link --project-ref <project-ref>
+npx supabase functions deploy naboopay-create-checkout --project-ref <project-ref>
+npx supabase functions deploy naboopay-webhook --project-ref <project-ref>
 npx supabase functions deploy paytech-create-checkout --project-ref <project-ref>
 npx supabase functions deploy paytech-ipn --project-ref <project-ref>
 npx supabase functions deploy seneora-notifier-message --project-ref <project-ref>
 npx supabase functions deploy seneora-notifier-livraison --project-ref <project-ref>
 ```
 
-Ne désactivez pas la vérification JWT pour les fonctions qui requièrent une session utilisateur. L’IPN de PayTech est appelée par le prestataire et doit vérifier sa signature côté fonction.
+Ne désactivez pas la vérification JWT pour les fonctions qui requièrent une session utilisateur. La fonction NabooPay de création de checkout exige une session; son webhook public vérifie la signature HMAC sur le corps brut de la requête.
+
+Dans le tableau de bord NabooPay, enregistrez le webhook `https://<project-ref>.supabase.co/functions/v1/naboopay-webhook` pour l’événement de statut de paiement. La configuration du checkout fait supporter les frais de transaction par SENEORA; confirmez ce choix et les frais applicables avec NabooPay.
 
 ## Paiement et livraison
 
-Le panier indique les étapes **Panier → Livraison → Paiement**. Le client connecté renseigne le destinataire, son adresse et choisit PayTech en ligne ou un règlement à la réception (espèces/mobile money). Les frais sont fixes : 2 000 FCFA dans toute la région de Dakar (Dakar, Pikine, Guédiawaye et Rufisque) et 3 000 FCFA hors région de Dakar, sans livraison gratuite selon le montant d’achat. Les montants, frais et stocks sont recalculés côté base. Pour PayTech, le navigateur demande une session à `paytech-create-checkout`, PayTech héberge le paiement et `paytech-ipn` en confirme le résultat; le retour navigateur seul ne prouve pas le paiement. Pour un règlement à la réception, la commande est marquée à payer à la livraison; l’administration confirme le paiement après livraison et vérification de l’encaissement auprès du livreur.
+Le panier indique les étapes **Panier → Livraison → Paiement**. Le client connecté renseigne le destinataire, son adresse et choisit NabooPay en ligne ou un règlement à la réception (espèces/mobile money). Les frais sont fixes : 2 000 FCFA dans toute la région de Dakar (Dakar, Pikine, Guédiawaye et Rufisque) et 3 000 FCFA hors région de Dakar, sans livraison gratuite selon le montant d’achat. Les montants, frais et stocks sont recalculés côté base. Pour NabooPay, le navigateur demande un checkout à `naboopay-create-checkout`; NabooPay héberge le paiement et `naboopay-webhook` confirme les transactions après validation de la signature et du montant. Le retour navigateur seul ne prouve pas le paiement. Pour un règlement à la réception, la commande est marquée à payer à la livraison; l’administration confirme le paiement après livraison et vérification de l’encaissement auprès du livreur.
 
-En mode test, n’interprétez pas une transaction comme un encaissement réel et n’utilisez pas le mode test pour des ventes publiques. L’administration met à jour la livraison, confirme les règlements reçus et, pour PayTech, marque un remboursement comme terminé seulement après confirmation dans le compte marchand. Le client consulte uniquement ses propres commandes après connexion.
+L’administration met à jour la livraison, confirme les règlements reçus et marque un remboursement comme terminé seulement après confirmation dans le tableau de bord du prestataire. Le client consulte uniquement ses propres commandes après connexion.
 
 ## Déploiement sur Vercel
 
@@ -128,15 +136,15 @@ En mode test, n’interprétez pas une transaction comme un encaissement réel e
 2. Configurez les variables `VITE_SUPABASE_URL` et `VITE_SUPABASE_KEY` pour les environnements voulus (Preview/Production).
 3. Build command : `npm run build`; output directory : `dist`; install command : `npm install` (ou la détection automatique équivalente).
 4. Déployez, puis ajoutez le domaine Vercel dans les URLs autorisées de Supabase Auth et mettez `SITE_URL` à jour dans les secrets Supabase.
-5. Vérifiez les retours PayTech et les liens Auth depuis le domaine HTTPS, y compris sur téléphone.
+5. Vérifiez les retours NabooPay et les liens Auth depuis le domaine HTTPS, y compris sur téléphone.
 
-Les secrets PayTech et Brevo sont des secrets Edge Functions Supabase, pas des variables frontend Vercel. Après toute modification d’une fonction Edge, redéployez la fonction concernée; après une modification du frontend, relancez un déploiement Vercel.
+Les secrets NabooPay et Brevo sont des secrets Edge Functions Supabase, pas des variables frontend Vercel. Après toute modification d’une fonction Edge, redéployez la fonction concernée; après une modification du frontend, relancez un déploiement Vercel.
 
 ## Dépannage rapide
 
 - **Connexion / confirmation e-mail** : contrôlez SMTP dans Supabase Auth, l’expéditeur, les URLs de redirection et les journaux Auth. Une URL `localhost` ne fonctionne pas depuis un autre appareil.
 - **E-mail livraison absent** : contrôlez les secrets de la fonction, l’adresse vérifiée et les journaux de `seneora-notifier-livraison`. Une erreur Brevo `403` indique généralement une clé sans permission d’envoi transactionnel.
-- **Paiement impossible** : vérifiez les secrets PayTech, le mode, `SITE_URL`, les journaux de `paytech-create-checkout` et la configuration du compte marchand. Le statut final provient de l’IPN.
+- **Paiement impossible** : vérifiez `NABOOPAY_API_KEY`, `SITE_URL`, le compte marchand et les journaux de `naboopay-create-checkout`; le statut final provient du webhook signé.
 - **Page blanche ou accès refusé** : vérifiez les erreurs de navigateur, les journaux Supabase et les politiques RLS; le compte client ne doit lire que ses données.
 - **Changement de code invisible en ligne** : vérifiez la branche déployée, le succès du build et le commit réellement publié.
 
@@ -155,7 +163,7 @@ docs/                      Documentation du projet
 
 ## Documentation complète
 
-Le [cahier des charges SENEORA](docs/cahier-des-charges-seneora.md) décrit le périmètre actuel, l’architecture, les règles métier, les priorités, les risques de mise en production et les procédures détaillées, notamment le remboursement PayTech avec Postman. Une version Word exportable est disponible dans [`docs/Cahier_des_charges_SENEORA.docx`](docs/Cahier_des_charges_SENEORA.docx).
+Le [cahier des charges SENEORA](docs/cahier-des-charges-seneora.md) décrit le périmètre actuel, l’architecture, les règles métier, les priorités et les risques de mise en production. Le [guide de remboursement PayTech](docs/guide-remboursement-paytech-seneora.md) concerne uniquement les paiements historiques PayTech. Une version Word du cahier des charges est disponible dans [`docs/Cahier_des_charges_SENEORA.docx`](docs/Cahier_des_charges_SENEORA.docx).
 
 Pour générer ou mettre à jour l’export Word depuis un fichier Markdown :
 

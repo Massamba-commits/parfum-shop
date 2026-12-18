@@ -20,7 +20,7 @@ export interface DetailsLivraison {
   instructions: string
 }
 
-export type ModePaiement = 'paytech' | 'cash_on_delivery' | 'mobile_money_on_delivery'
+export type ModePaiement = 'naboopay' | 'cash_on_delivery' | 'mobile_money_on_delivery'
 
 export interface CheckoutPaiement {
   commandeId: number
@@ -33,7 +33,7 @@ export const creerCommande = async (
   livraison: DetailsLivraison,
   paymentMethod: ModePaiement,
 ): Promise<CheckoutPaiement> => {
-  const { data, error } = await supabase.functions.invoke('paytech-create-checkout', {
+  const { data, error } = await supabase.functions.invoke('naboopay-create-checkout', {
     body: {
       items: commande.items.map(({ id, quantite }) => ({ id, quantite })),
       livraison,
@@ -54,7 +54,7 @@ export const creerCommande = async (
   }
   const checkoutUrl = typeof data.checkoutUrl === 'string' ? data.checkoutUrl : undefined
   const paiementAReception = data.paiementAReception === true
-  if (paymentMethod === 'paytech' ? !checkoutUrl : !paiementAReception) {
+  if (paymentMethod === 'naboopay' ? !checkoutUrl : !paiementAReception) {
     throw new Error('La réponse de création de commande est invalide.')
   }
   return { checkoutUrl, commandeId: Number(data.commandeId), paiementAReception }
