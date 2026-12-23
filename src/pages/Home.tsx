@@ -8,8 +8,8 @@ import { usePanier } from '../context/usePanier'
 
 const univers = [
   { nom: 'Femme', description: 'Des sillages délicats et affirmés.', image: '/images_Parf/femme.jpeg' },
-  { nom: 'Homme', description: 'Des notes fraîches, boisées, intenses.', image: '/images_Parf/homme.jpeg' },
-  { nom: 'Mixte', description: 'Des fragrances à porter librement.', image: '/images_Parf/matelot.jpeg' },
+  { nom: 'Homme', description: 'Des notes fraîches, boisées, intenses.', image: '/images_Parf/Dior_home.jpeg' },
+  { nom: 'Mixte', description: 'Des fragrances à porter librement.', image: '/images_Parf/shaik_home.jpeg' },
 ]
 
 const prix = (montant: number) => `${montant.toLocaleString('fr-FR')} FCFA`
@@ -48,7 +48,9 @@ export default function Home() {
         </div>
         <div className="seneora-hero-visual" aria-label="Flacon de parfum de la collection SENEORA">
           <div className="seneora-hero-orbit" />
-          <div className="seneora-hero-image-wrap"><img src="/images_Parf/image1.jpeg" alt="Flacon de parfum SENEORA" /></div>
+          <div className="seneora-hero-image-wrap">
+          <img src="/images_Parf/image_acceuil1.jpeg" alt="Flacon de parfum SENEORA"/>
+          </div>
           <div className="seneora-image-caption"><span>LE PARFUM,</span><br />votre empreinte invisible.</div>
           <span className="seneora-hero-index">01 / SENEORA</span>
         </div>
@@ -112,7 +114,7 @@ export default function Home() {
       <section className="seneora-story">
         <div className="seneora-story-mark" aria-hidden="true">S</div>
         <div className="seneora-story-copy"><p className="seneora-eyebrow">L’ESPRIT SENEORA</p><h2>Le luxe d’un choix<br /><em>qui vous appartient.</em></h2><p>Un parfum se choisit avec le cœur. SENEORA vous accompagne dans la découverte de fragrances qui vous ressemblent, avec une attention portée à chaque détail.</p><button className="seneora-button seneora-button-light" onClick={() => navigate('/contact')}>Parlons de vos envies <span aria-hidden="true">↗</span></button></div>
-        <div className="seneora-story-image"><img src="/images_Parf/box3.jpeg" alt="Coffret parfum de la sélection SENEORA" loading="lazy" /></div>
+        <div className="seneora-story-image"><img src="/images_Parf/shaik_all.jpeg" alt="Coffret parfum de la sélection SENEORA" loading="lazy" /></div>
       </section>
 
       <section className="seneora-last-call"><p className="seneora-eyebrow">VOTRE PROCHAINE SIGNATURE VOUS ATTEND</p><h2>Et si vous trouviez<br /><em>votre prochain parfum ?</em></h2><button className="seneora-button seneora-button-dark" onClick={() => navigate('/products')}>Voir la boutique <span aria-hidden="true">↗</span></button></section>
