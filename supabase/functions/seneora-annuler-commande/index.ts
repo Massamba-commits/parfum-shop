@@ -83,7 +83,7 @@ Deno.serve(async (request: Request) => {
 
   const brevoApiKey = Deno.env.get('BREVO_API_KEY')
   const senderEmail = Deno.env.get('SENEORA_FROM_EMAIL')
-  const senderName = Deno.env.get('SENEORA_FROM_NAME') || 'SENEORA'
+  const senderName = Deno.env.get('SENEORA_FROM_NAME') || 'SALMANE_UNIVERS'
   const contactEmail = Deno.env.get('SENEORA_CONTACT_EMAIL') || 'paparafinha20@gmail.com'
   const { data: compteClient, error: compteClientError } = await serviceClient.auth.admin.getUserById(commande.user_id)
   if (compteClientError) console.error('Could not load cancellation customer:', compteClientError.message)
@@ -105,19 +105,19 @@ Deno.serve(async (request: Request) => {
     return `${nom} × ${quantite}`
   })
   const resumeArticles = lignes.length ? lignes.join(', ') : 'Articles non renseignés'
-  const nomClient = typeof compteClient?.user?.user_metadata?.nom === 'string' ? compteClient.user.user_metadata.nom : 'Client SENEORA'
+  const nomClient = typeof compteClient?.user?.user_metadata?.nom === 'string' ? compteClient.user.user_metadata.nom : 'Client SALMANE_UNIVERS'
   const total = formaterMontant(Number(commande.total) || 0)
   const remboursementManuel = annulation.payment_requires_manual_refund === true
   const prestataire = commande.payment_method === 'naboopay' ? 'NabooPay' : 'PayTech'
   const messageRemboursement = remboursementManuel
-    ? `Le paiement en ligne est confirmé : un membre de SENEORA doit traiter le remboursement manuellement auprès de ${prestataire}.`
+    ? `Le paiement en ligne est confirmé : un membre de SALMANE_UNIVERS doit traiter le remboursement manuellement auprès de ${prestataire}.`
     : commande.payment_status === 'pending'
-      ? `Si vous aviez déjà validé le paiement sur ${prestataire}, contactez SENEORA afin que le statut de la transaction soit vérifié.`
+      ? `Si vous aviez déjà validé le paiement sur ${prestataire}, contactez SALMANE_UNIVERS afin que le statut de la transaction soit vérifié.`
       : ''
-  const sujet = `Annulation de la commande SENEORA #${commandeId}`
+  const sujet = `Annulation de la commande SALMANE_UNIVERS #${commandeId}`
   const lienSuivi = Deno.env.get('SITE_URL')?.replace(/\/$/, '')
   const texteCommun = [
-    `Commande SENEORA #${commandeId} annulée.`,
+    `Commande SALMANE_UNIVERS #${commandeId} annulée.`,
     `Articles : ${resumeArticles}.`,
     `Total : ${total}.`,
     messageRemboursement,
@@ -152,13 +152,13 @@ Deno.serve(async (request: Request) => {
   const texteClient = [
     `Bonjour ${nomClient},`,
     '',
-    demandeParClient ? 'Votre demande d’annulation a bien été prise en compte.' : 'SENEORA a annulé votre commande.',
+    demandeParClient ? 'Votre demande d’annulation a bien été prise en compte.' : 'SALMANE_UNIVERS a annulé votre commande.',
     texteCommun,
     '',
-    'SENEORA',
+    'SALMANE_UNIVERS',
   ].join('\n')
-  const introClient = demandeParClient ? 'Votre commande a bien été annulée.' : 'SENEORA a annulé votre commande.'
-  const htmlClient = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.6"><main style="max-width:560px;margin:auto;padding:20px;background:#fff;border:1px solid #e9e1d9"><p style="color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA</p><h1 style="color:#4b172b;font-size:20px">Annulation confirmée</h1><p>Bonjour ${escapeHtml(nomClient)}, ${escapeHtml(introClient)}</p>${htmlCommun}<p>À bientôt,<br />L’équipe SENEORA</p></main></body></html>`
+  const introClient = demandeParClient ? 'Votre commande a bien été annulée.' : 'SALMANE_UNIVERS a annulé votre commande.'
+  const htmlClient = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.6"><main style="max-width:560px;margin:auto;padding:20px;background:#fff;border:1px solid #e9e1d9"><p style="color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SALMANE_UNIVERS</p><h1 style="color:#4b172b;font-size:20px">Annulation confirmée</h1><p>Bonjour ${escapeHtml(nomClient)}, ${escapeHtml(introClient)}</p>${htmlCommun}<p>À bientôt,<br />L’équipe SALMANE_UNIVERS</p></main></body></html>`
   const texteAdmin = [
     `Le client ${nomClient} (${emailClient || 'e-mail indisponible'}) a annulé la commande #${commandeId}.`,
     `Articles : ${resumeArticles}.`,
@@ -167,14 +167,14 @@ Deno.serve(async (request: Request) => {
     commande.payment_status === 'pending' ? `Vérifier également auprès de ${prestataire} qu’aucun paiement n’a été capturé après l’annulation.` : '',
   ].filter(Boolean).join('\n')
   const lienClient = emailClient ? `<a href="mailto:${escapeHtml(emailClient)}">${escapeHtml(emailClient)}</a>` : 'e-mail indisponible'
-  const htmlAdmin = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.6"><main style="max-width:560px;margin:auto;padding:20px;background:#fff;border:1px solid #e9e1d9"><p style="color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA · ADMINISTRATION</p><h1 style="color:#4b172b;font-size:20px">Commande annulée</h1><p>Client : ${escapeHtml(nomClient)} · ${lienClient}</p>${htmlCommun}${commande.payment_status === 'pending' ? `<p>Vérifier auprès de ${escapeHtml(prestataire)} qu’aucun paiement n’a été capturé après l’annulation.</p>` : ''}</main></body></html>`
+  const htmlAdmin = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.6"><main style="max-width:560px;margin:auto;padding:20px;background:#fff;border:1px solid #e9e1d9"><p style="color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SALMANE_UNIVERS · ADMINISTRATION</p><h1 style="color:#4b172b;font-size:20px">Commande annulée</h1><p>Client : ${escapeHtml(nomClient)} · ${lienClient}</p>${htmlCommun}${commande.payment_status === 'pending' ? `<p>Vérifier auprès de ${escapeHtml(prestataire)} qu’aucun paiement n’a été capturé après l’annulation.</p>` : ''}</main></body></html>`
 
   const [customerEmailSent, adminEmailSent] = await Promise.all([
     emailClient
       ? envoyerEmail({ email: emailClient, name: nomClient }, sujet, texteClient, htmlClient)
       : Promise.resolve(false),
     demandeParClient
-      ? envoyerEmail({ email: contactEmail, name: 'SENEORA' }, sujet, texteAdmin, htmlAdmin)
+      ? envoyerEmail({ email: contactEmail, name: 'SALMANE_UNIVERS' }, sujet, texteAdmin, htmlAdmin)
       : Promise.resolve(false),
   ])
   console.info('Order cancellation emails completed', { customerEmailSent, adminEmailSent, commandeId, demandeParClient })

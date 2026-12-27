@@ -89,11 +89,11 @@ Deno.serve(async (request) => {
 
   const productNames = (commande.items as ItemSnapshot[]).map((item) => `${item.name} x${item.quantite}`).join(', ')
   const paymentRequest = {
-    item_name: productNames.slice(0, 240) || `Commande SENEORA #${commande.commande_id}`,
+    item_name: productNames.slice(0, 240) || `Commande SALMANE_UNIVERS #${commande.commande_id}`,
     item_price: amount,
     currency: 'XOF',
     ref_command: paymentReference,
-    command_name: `Commande SENEORA #${commande.commande_id}`,
+    command_name: `Commande SALMANE_UNIVERS #${commande.commande_id}`,
     target_payment: 'Orange Money, Wave',
     env: mode,
     ipn_url: `${supabaseUrl.replace(/\/$/, '')}/functions/v1/paytech-ipn`,

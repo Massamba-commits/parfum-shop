@@ -74,7 +74,7 @@ export default function Panier() {
               : message.includes('payment_provider_unavailable')
                 ? 'NabooPay ne répond pas ou la demande n’a pas pu être confirmée. Consulte Mes commandes avant de réessayer afin d’éviter un paiement en double.'
                 : message.includes('payment_provider_invalid_response') || message.includes('checkout_created_but_not_saved')
-                  ? 'NabooPay a peut-être créé le paiement, mais le site n’a pas pu le confirmer. Consulte Mes commandes et contacte SENEORA avant de réessayer.'
+                  ? 'NabooPay a peut-être créé le paiement, mais le site n’a pas pu le confirmer. Consulte Mes commandes et contacte la boutique avant de réessayer.'
                 : message.includes('order_could_not_be_created')
                   ? 'La migration NabooPay ou livraison manque dans Supabase, ou les informations de commande sont invalides.'
                   : message.includes('stock') || message.includes('insufficient_stock')
@@ -90,7 +90,7 @@ export default function Panier() {
       <main className="seneora-page seneora-cart-page">
         <section className="seneora-cart-heading"><p className="seneora-eyebrow">VOTRE SÉLECTION</p><h1>Le panier</h1><p>Les parfums que vous aimez, réunis au même endroit.</p></section>
         {commandeEnregistree
-          ? <section className="seneora-cart-state" role="status"><p className="seneora-eyebrow">COMMANDE ENREGISTRÉE · N° {commandeEnregistree}</p><h2>Merci pour votre commande.</h2><p>Le règlement est à effectuer à la réception, en espèces ou par mobile money. SENEORA confirmera le paiement après vérification.</p><Link className="seneora-button seneora-button-dark" to="/mes-commandes">Suivre ma commande <span aria-hidden="true">↗</span></Link></section>
+          ? <section className="seneora-cart-state" role="status"><p className="seneora-eyebrow">COMMANDE ENREGISTRÉE · N° {commandeEnregistree}</p><h2>Merci pour votre commande.</h2><p>Le règlement est à effectuer à la réception, en espèces ou par mobile money. La boutique confirmera le paiement après vérification.</p><Link className="seneora-button seneora-button-dark" to="/mes-commandes">Suivre ma commande <span aria-hidden="true">↗</span></Link></section>
           : <section className="seneora-cart-state seneora-cart-empty"><span className="seneora-cart-empty-icon" aria-hidden="true">○</span><h2>Votre panier est encore vide.</h2><p>Explorez la collection et ajoutez vos fragrances préférées.</p><button className="seneora-button seneora-button-dark" onClick={() => navigate('/products')}>Découvrir la boutique <span aria-hidden="true">↗</span></button></section>}
         <Footer />
       </main>
@@ -109,7 +109,7 @@ export default function Panier() {
           {items.map((item) => (
             <article className="seneora-cart-item" key={item.id}>
               <img src={item.image} alt={item.name} />
-              <div className="seneora-cart-item-copy"><p className="seneora-cart-item-label">SENEORA</p><h3>{item.name}</h3><p className="seneora-cart-item-description">{item.description}</p><strong>{prix(item.price)}</strong></div>
+              <div className="seneora-cart-item-copy"><p className="seneora-cart-item-label">SALMANE_UNIVERS</p><h3>{item.name}</h3><p className="seneora-cart-item-description">{item.description}</p><strong>{prix(item.price)}</strong></div>
               <div className="seneora-cart-item-controls">
                 <div className="seneora-quantity-control" aria-label={`Quantité de ${item.name}`}><button onClick={() => modifierQuantite(item.id, item.quantite - 1)} aria-label={`Réduire la quantité de ${item.name}`}>−</button><span aria-live="polite">{item.quantite}</span><button onClick={() => modifierQuantite(item.id, item.quantite + 1)} aria-label={`Augmenter la quantité de ${item.name}`}>+</button></div>
                 <strong className="seneora-cart-line-total">{prix(item.price * item.quantite)}</strong>
@@ -146,7 +146,7 @@ export default function Panier() {
             </fieldset>
             {erreurCommande && <p className="seneora-form-error" role="alert">{erreurCommande}</p>}
           </form>}
-          <p className="seneora-order-note">{user ? modePaiement === 'naboopay' ? 'Le paiement NabooPay sera confirmé avant la préparation de la commande.' : 'Le règlement sera effectué au livreur après réception de la commande. Le paiement sera confirmé manuellement par SENEORA.' : 'Connectez-vous ou créez un compte pour enregistrer vos coordonnées et suivre votre commande.'}</p>
+          <p className="seneora-order-note">{user ? modePaiement === 'naboopay' ? 'Le paiement NabooPay sera confirmé avant la préparation de la commande.' : 'Le règlement sera effectué au livreur après réception de la commande. Le paiement sera confirmé manuellement par la boutique.' : 'Connectez-vous ou créez un compte pour enregistrer vos coordonnées et suivre votre commande.'}</p>
           <a className="seneora-cart-help" href={SENEORA_WHATSAPP_URL} target="_blank" rel="noreferrer">Une question sur la livraison ? Écrivez-nous sur WhatsApp.</a>
           {user
             ? <button className="seneora-order-button" type="submit" form="seneora-delivery-checkout" disabled={loading}>{loading ? 'Enregistrement en cours…' : modePaiement === 'naboopay' ? 'Continuer vers le paiement sécurisé' : 'Confirmer la commande'}<span aria-hidden="true">↗</span></button>

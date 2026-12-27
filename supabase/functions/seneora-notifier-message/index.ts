@@ -42,7 +42,7 @@ Deno.serve(async (request: Request) => {
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   const brevoApiKey = Deno.env.get('BREVO_API_KEY')
   const senderEmail = Deno.env.get('SENEORA_FROM_EMAIL')
-  const senderName = Deno.env.get('SENEORA_FROM_NAME') || 'SENEORA'
+  const senderName = Deno.env.get('SENEORA_FROM_NAME') || 'SALMANE_UNIVERS'
   const recipientEmail = Deno.env.get('SENEORA_CONTACT_EMAIL') || 'paparafinha20@gmail.com'
 
   if (!authorization?.startsWith('Bearer ')) return respond(401, { error: 'session_required' })
@@ -117,7 +117,7 @@ Deno.serve(async (request: Request) => {
 
   const subjectEmail = `Nouveau message client · ${sujet || 'Sans sujet'}`
   const textContent = [
-    'Nouveau message envoyé depuis l’espace client SENEORA.',
+    'Nouveau message envoyé depuis l’espace client SALMANE_UNIVERS.',
     '',
     `Nom : ${nom}`,
     `E-mail : ${email}`,
@@ -129,13 +129,13 @@ Deno.serve(async (request: Request) => {
     `Répondre au client : ${email}`,
   ].join('\n')
   const replyMailtoParams = new URLSearchParams({
-    subject: `Re: ${sujet || 'Votre message à SENEORA'}`,
-    body: `Bonjour ${nom},\n\nJe reviens vers vous au sujet de votre message.\n\nSENEORA`,
+    subject: `Re: ${sujet || 'Votre message à SALMANE_UNIVERS'}`,
+    body: `Bonjour ${nom},\n\nJe reviens vers vous au sujet de votre message.\n\nSALMANE_UNIVERS`,
   })
   const replyMailtoUrl = `mailto:${encodeURIComponent(email)}?${replyMailtoParams.toString()}`
-  const htmlContent = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.5"><main style="max-width:600px;margin:auto;padding:18px;background:#fff;border:1px solid #e9e1d9"><p style="margin:0 0 10px;color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA · ESPACE CLIENT</p><h1 style="margin:0 0 12px;color:#4b172b;font-size:19px">Nouveau message client</h1><p style="margin:0"><strong>Nom :</strong> ${escapeHtml(nom)}</p><p style="margin:0"><strong>E-mail :</strong> <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></p>${telephone ? `<p style="margin:0"><strong>Téléphone :</strong> <a href="tel:${escapeHtml(telephone)}">${escapeHtml(telephone)}</a></p>` : ''}<p style="margin:0 0 12px"><strong>Sujet :</strong> ${escapeHtml(sujet || 'Sans sujet')}</p><div style="padding:12px;background:#f8f5f1;white-space:pre-wrap">${escapeHtml(contenu)}</div><p style="margin:14px 0 0"><a href="${escapeHtml(replyMailtoUrl)}" style="display:inline-block;padding:9px 13px;background:#4b172b;color:#fff;text-decoration:none">Répondre au client</a></p><p style="margin:8px 0 0;color:#827c75;font-size:12px">Le bouton ouvre une réponse préremplie dans votre application de messagerie par défaut.</p></main></body></html>`
+  const htmlContent = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.5"><main style="max-width:600px;margin:auto;padding:18px;background:#fff;border:1px solid #e9e1d9"><p style="margin:0 0 10px;color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SALMANE_UNIVERS · ESPACE CLIENT</p><h1 style="margin:0 0 12px;color:#4b172b;font-size:19px">Nouveau message client</h1><p style="margin:0"><strong>Nom :</strong> ${escapeHtml(nom)}</p><p style="margin:0"><strong>E-mail :</strong> <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></p>${telephone ? `<p style="margin:0"><strong>Téléphone :</strong> <a href="tel:${escapeHtml(telephone)}">${escapeHtml(telephone)}</a></p>` : ''}<p style="margin:0 0 12px"><strong>Sujet :</strong> ${escapeHtml(sujet || 'Sans sujet')}</p><div style="padding:12px;background:#f8f5f1;white-space:pre-wrap">${escapeHtml(contenu)}</div><p style="margin:14px 0 0"><a href="${escapeHtml(replyMailtoUrl)}" style="display:inline-block;padding:9px 13px;background:#4b172b;color:#fff;text-decoration:none">Répondre au client</a></p><p style="margin:8px 0 0;color:#827c75;font-size:12px">Le bouton ouvre une réponse préremplie dans votre application de messagerie par défaut.</p></main></body></html>`
 
-  const confirmationSubject = 'Nous avons bien reçu votre message · SENEORA'
+  const confirmationSubject = 'Nous avons bien reçu votre message · SALMANE_UNIVERS'
   const confirmationText = [
     `Bonjour ${nom},`,
     '',
@@ -145,9 +145,9 @@ Deno.serve(async (request: Request) => {
     'Votre message :',
     contenu,
     '',
-    'SENEORA',
+    'SALMANE_UNIVERS',
   ].filter(Boolean).join('\n')
-  const confirmationHtml = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.6"><main style="max-width:600px;margin:auto;padding:20px;background:#fff;border:1px solid #e9e1d9"><p style="margin:0 0 10px;color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SENEORA</p><h1 style="margin:0 0 12px;color:#4b172b;font-size:20px">Message bien reçu</h1><p>Bonjour ${escapeHtml(nom)},</p><p>Nous avons bien reçu votre message et notre équipe vous répondra dès que possible.</p>${sujet ? `<p><strong>Sujet :</strong> ${escapeHtml(sujet)}</p>` : ''}<div style="padding:12px;background:#f8f5f1;white-space:pre-wrap">${escapeHtml(contenu)}</div><p style="margin:16px 0 0">À bientôt,<br />L’équipe SENEORA</p></main></body></html>`
+  const confirmationHtml = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.6"><main style="max-width:600px;margin:auto;padding:20px;background:#fff;border:1px solid #e9e1d9"><p style="margin:0 0 10px;color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SALMANE_UNIVERS</p><h1 style="margin:0 0 12px;color:#4b172b;font-size:20px">Message bien reçu</h1><p>Bonjour ${escapeHtml(nom)},</p><p>Nous avons bien reçu votre message et notre équipe vous répondra dès que possible.</p>${sujet ? `<p><strong>Sujet :</strong> ${escapeHtml(sujet)}</p>` : ''}<div style="padding:12px;background:#f8f5f1;white-space:pre-wrap">${escapeHtml(contenu)}</div><p style="margin:16px 0 0">À bientôt,<br />L’équipe SALMANE_UNIVERS</p></main></body></html>`
 
   const envoyerEmail = async (libelle: string, payload: Record<string, unknown>) => {
     try {
@@ -170,7 +170,7 @@ Deno.serve(async (request: Request) => {
   const [emailSent, confirmationSent] = await Promise.all([
     envoyerEmail('client message notification', {
       sender: { email: senderEmail, name: senderName },
-      to: [{ email: recipientEmail, name: 'SENEORA' }],
+      to: [{ email: recipientEmail, name: 'SALMANE_UNIVERS' }],
       replyTo: { email, name: nom },
       subject: subjectEmail,
       textContent,
@@ -179,7 +179,7 @@ Deno.serve(async (request: Request) => {
     envoyerEmail('client message confirmation', {
       sender: { email: senderEmail, name: senderName },
       to: [{ email, name: nom }],
-      replyTo: { email: recipientEmail, name: 'SENEORA' },
+      replyTo: { email: recipientEmail, name: 'SALMANE_UNIVERS' },
       subject: confirmationSubject,
       textContent: confirmationText,
       htmlContent: confirmationHtml,

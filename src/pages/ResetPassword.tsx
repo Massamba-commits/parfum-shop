@@ -26,7 +26,7 @@ export default function ResetPassword() {
     setLoading(true)
     try {
       await demanderReinitialisation(email)
-      setInformation('Si un compte SENEORA est associé à cette adresse, un lien de réinitialisation va être envoyé. Pensez à vérifier vos courriers indésirables.')
+      setInformation('Si un compte SALMANE_UNIVERS est associé à cette adresse, un lien de réinitialisation va être envoyé. Pensez à vérifier vos courriers indésirables.')
     } catch (error) {
       const message = error instanceof Error ? error.message.toLowerCase() : ''
       if (message.includes('rate limit') || message.includes('over_email_send_rate_limit')) {
@@ -81,10 +81,10 @@ export default function ResetPassword() {
     <main className="seneora-page seneora-auth-page seneora-reset-page">
       <section className="seneora-auth-layout">
         <div className="seneora-auth-story">
-          <Link to="/" className="seneora-auth-brand">SENEORA <span>PARFUMERIE</span></Link>
+          <Link to="/" className="seneora-auth-brand">SALMANE_UNIVERS <span>MODE · ACCESSOIRES · PARFUM</span></Link>
           <p className="seneora-eyebrow">VOTRE ESPACE PERSONNEL</p>
           <h1>Retrouvez<br /><em>votre accès.</em></h1>
-          <p>Nous vous aiderons à choisir un nouveau mot de passe pour votre compte SENEORA.</p>
+          <p>Nous vous aiderons à choisir un nouveau mot de passe pour votre compte SALMANE_UNIVERS.</p>
           <span className="seneora-auth-mark" aria-hidden="true">S</span>
         </div>
 

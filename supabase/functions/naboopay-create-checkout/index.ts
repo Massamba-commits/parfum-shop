@@ -107,7 +107,7 @@ Deno.serve(async (request) => {
     return respond(500, { error: 'order_amount_invalid' })
   }
   if (fraisLivraison > 0) {
-    products.push({ name: 'Frais de livraison', price: fraisLivraison, quantity: 1, description: 'Livraison de la commande SENEORA' })
+    products.push({ name: 'Frais de livraison', price: fraisLivraison, quantity: 1, description: 'Livraison de la commande SALMANE_UNIVERS' })
   }
 
   const nom = typeof commande.nom === 'string' ? commande.nom.trim().split(/\s+/) : []

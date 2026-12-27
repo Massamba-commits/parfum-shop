@@ -10,13 +10,14 @@ export interface Message {
   lu?: boolean
 }
 
-// ➕ Envoyer un message
+// Les messages passent par la fonction qui applique les limites anti-abus.
 export const envoyerMessage = async (msg: Omit<Message, 'id' | 'date' | 'lu'>) => {
-  const { error } = await supabase
-    .from('messages')
-    .insert([{ ...msg, lu: false }])
+  const { data, error } = await supabase.functions.invoke('seneora-notifier-message', {
+    body: msg,
+  })
 
   if (error) throw error
+  if (!data?.saved) throw new Error('message_not_saved')
 }
 
 // 📖 Lire tous les messages
