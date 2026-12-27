@@ -10,8 +10,8 @@ const univers = [
   { nom: 'Femme', description: 'Des sillages délicats et affirmés.', image: '/images_Parf/femme.jpeg', categorie: 'Femme' },
   { nom: 'Homme', description: 'Des notes fraîches, boisées, intenses.', image: '/images_Parf/Dior_home.jpeg', categorie: 'Homme' },
   { nom: 'Mixte', description: 'Des fragrances à porter librement.', image: '/images_Parf/shaik_home.jpeg', categorie: 'Mixte' },
-  { nom: 'Montres', description: 'Le détail qui accompagne chaque instant.', image: '/images_Parf/shaik_home.jpeg', categorie: 'Montres' },
-  { nom: 'Chaussures', description: 'Trouvez la paire qui complète votre allure.', image: '/images_Parf/femme.jpeg', categorie: 'Chaussures' },
+  { nom: 'Montres', description: 'Le détail qui accompagne chaque instant.', image: '/images_Parf/montre_LP.jpeg', categorie: 'Montres' },
+  { nom: 'Chaussures', description: 'Trouvez la paire qui complète votre allure.', image: '/images_Parf/Shoes_homme.jpeg', categorie: 'Chaussures' },
 ]
 
 const prix = (montant: number) => `${montant.toLocaleString('fr-FR')} FCFA`
