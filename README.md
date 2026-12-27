@@ -7,6 +7,11 @@ Application web de vente de vêtements homme et femme, de montres, de chaussures
 ## Fonctionnalités
 
 - Accueil de marque, page Mode & accessoires, catalogue avec recherche, catégories et tri. Les fiches produit présentent les données disponibles (photo, description, catégorie, prix et disponibilité); le panier est sauvegardé dans le navigateur.
+- Catalogue regroupé par familles avec sous-catégories (Parfums : Femme/Homme/Mixte, Montres : Homme/Femme, Chaussures : Homme/Femme, Vêtements : Homme/Femme), chaque section avec compteur X / Y en haut à droite.
+- Recherche avec débounce (300 ms), tri par prix, filtres par catégorie, états de chargement en skeletons animés.
+- Bouton favori (♡/♥) sur chaque carte produit et fiche produit, persistant dans le navigateur (localStorage).
+- Produits associés ("Vous aimerez aussi") sur chaque fiche produit.
+- Balise `<title>` dynamique sur toutes les pages pour le SEO.
 - Inscription, connexion, confirmation d’adresse e-mail et réinitialisation du mot de passe via Supabase Auth.
 - Commande réservée aux clients connectés. Les prix, frais et stocks sont recalculés côté base avant l’enregistrement.
 - Panier guidé en trois étapes (panier, livraison, paiement), avec frais calculés selon la région, coordonnées du destinataire et nom du profil prérempli.

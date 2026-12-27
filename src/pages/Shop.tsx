@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Footer from '../composants/Footer'
 import { useProduits } from '../hooks/useProduits'
+import { useWishlist } from '../hooks/useWishlist'
 import type { Produit } from '../Services/ProduitsService'
 import { usePanier } from '../context/usePanier'
 
@@ -55,10 +56,13 @@ export default function Shop() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { ajouterAuPanier } = usePanier()
+  const { ajouter: ajouterWishlist, retirer: retirerWishlist, estDansWishlist } = useWishlist()
   const { produits, loading: chargementProduits, erreur: erreurProduits, recharger } = useProduits()
   const categorie = categories.find((item) => item.value === searchParams.get('categorie'))?.value ?? 'Tous'
   const [tri, setTri] = useState<Tri>('Pertinence')
   const [recherche, setRecherche] = useState('')
+  const [rechercheDebounce, setRechercheDebounce] = useState('')
+  const debounceRef = useRef<number | null>(null)
   const [ajoutId, setAjoutId] = useState<number | null>(null)
 
   const choisirCategorie = (value: Categorie) => {
@@ -66,8 +70,14 @@ export default function Shop() {
     else setSearchParams({ categorie: value })
   }
 
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = window.setTimeout(() => setRechercheDebounce(recherche), 300)
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current) }
+  }, [recherche])
+
   const produitsFiltres = useMemo(() => {
-    const terme = recherche.trim().toLocaleLowerCase('fr')
+    const terme = rechercheDebounce.trim().toLocaleLowerCase('fr')
     return [...produits]
       .filter((product) => {
         const matchCat = categorie === 'Tous' || product.categorie === categorie
@@ -79,7 +89,7 @@ export default function Shop() {
         if (tri === 'Prix décroissant') return b.price - a.price
         return 0
       })
-  }, [categorie, recherche, tri, produits])
+  }, [categorie, rechercheDebounce, tri, produits])
 
   const produitsParCategorie = useMemo(() => {
     const map = new Map<string, Produit[]>()
@@ -104,6 +114,11 @@ export default function Shop() {
     setAjoutId(product.id)
     window.setTimeout(() => setAjoutId((current) => current === product.id ? null : current), 1800)
   }
+
+  const categorieLabel = categories.find((item) => item.value === categorie)?.label ?? 'Tous'
+  useEffect(() => {
+    document.title = categorie === 'Tous' ? 'La boutique · SALMANE_UNIVERS' : `${categorieLabel} · SALMANE_UNIVERS`
+  }, [categorie, categorieLabel])
 
   const produitsParSousCategorie = (famille: (typeof FAMILLES)[number]) =>
     famille.sousCategories.map((sc) => ({
@@ -139,7 +154,20 @@ export default function Shop() {
 
         <div className="seneora-shop-results"><span>{produitsFiltres.length} article{produitsFiltres.length > 1 ? 's' : ''}</span>{(categorie !== 'Tous' || recherche) && <button onClick={() => { setRecherche(''); choisirCategorie('Tous') }}>Effacer les filtres ×</button>}</div>
 
-        {chargementProduits ? <div className="seneora-shop-state" role="status">Chargement du catalogue…</div> : erreurProduits ? <div className="seneora-shop-state" role="alert"><p>{erreurProduits}</p><button className="seneora-button seneora-button-dark" onClick={() => void recharger()}>Réessayer</button></div> : produitsFiltres.length === 0 ? <div className="seneora-shop-empty"><span>⌕</span><h2>{produits.length === 0 ? 'Le catalogue est vide' : 'Aucun article trouvé'}</h2><p>{produits.length === 0 ? 'Les produits disponibles apparaîtront ici.' : 'Essayez un autre nom ou explorez un autre univers.'}</p>{produits.length > 0 && <button className="seneora-button seneora-button-dark" onClick={() => { setRecherche(''); choisirCategorie('Tous') }}>Voir toute la collection</button>}</div> : (
+        {chargementProduits ? (
+          <div className="seneora-shop-skeleton">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+              <div key={i} className="seneora-shop-skeleton-card">
+                <div className="seneora-shop-skeleton-image" />
+                <div className="seneora-shop-skeleton-info">
+                  <div className="seneora-shop-skeleton-line wide" />
+                  <div className="seneora-shop-skeleton-line" />
+                  <div className="seneora-shop-skeleton-line price" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : erreurProduits ? <div className="seneora-shop-state" role="alert"><p>{erreurProduits}</p><button className="seneora-button seneora-button-dark" onClick={() => void recharger()}>Réessayer</button></div> : produitsFiltres.length === 0 ? <div className="seneora-shop-empty"><span>⌕</span><h2>{produits.length === 0 ? 'Le catalogue est vide' : 'Aucun article trouvé'}</h2><p>{produits.length === 0 ? 'Les produits disponibles apparaîtront ici.' : 'Essayez un autre nom ou explorez un autre univers.'}</p>{produits.length > 0 && <button className="seneora-button seneora-button-dark" onClick={() => { setRecherche(''); choisirCategorie('Tous') }}>Voir toute la collection</button>}</div> : (
           <>
             {FAMILLES.map((famille) => {
               const groupes = produitsParSousCategorie(famille).filter((g) => g.produits.length > 0)
@@ -169,6 +197,13 @@ export default function Shop() {
                                   <img src={product.image} alt={product.name} loading="lazy" />
                                   <span className="seneora-shop-category">{product.categorie}</span>
                                   {product.stock <= 0 && <span className="seneora-shop-stock">Rupture de stock</span>}
+                                  <button className="seneora-shop-wishlist" onClick={(e) => {
+                                    e.stopPropagation()
+                                    if (estDansWishlist(product.id)) retirerWishlist(product.id)
+                                    else ajouterWishlist({ id: product.id, name: product.name, price: product.price, image: product.image })
+                                  }} aria-label={estDansWishlist(product.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}>
+                                    {estDansWishlist(product.id) ? '♥' : '♡'}
+                                  </button>
                                 </button>
                                 <div className="seneora-shop-card-info"><div><h2>{product.name}</h2><p>{product.description}</p></div><strong>{prix(product.price)}</strong></div>
                                 <button className="seneora-shop-detail-link" onClick={() => navigate(`/products/${product.id}`)}>Voir l’article <span aria-hidden="true">↗</span></button>

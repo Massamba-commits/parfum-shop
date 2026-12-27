@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Footer from '../composants/Footer'
 import { useProduits } from '../hooks/useProduits'
+import { useWishlist } from '../hooks/useWishlist'
 import { usePanier } from '../context/usePanier'
 
 const prix = (montant: number) => `${montant.toLocaleString('fr-FR')} FCFA`
@@ -11,9 +12,15 @@ export default function ProduitDetail() {
   const navigate = useNavigate()
   const { produits, loading, erreur, recharger } = useProduits()
   const { ajouterAuPanier } = usePanier()
+  const { ajouter: ajouterWishlist, retirer: retirerWishlist, estDansWishlist } = useWishlist()
   const [ajoute, setAjoute] = useState(false)
   const produitId = Number(id)
   const produit = produits.find((item) => item.id === produitId)
+
+  useEffect(() => {
+    if (produit) document.title = `${produit.name} · SALMANE_UNIVERS`
+    else document.title = 'Article introuvable · SALMANE_UNIVERS'
+  }, [produit])
 
   const ajouter = () => {
     if (!produit || produit.stock <= 0) return
@@ -64,11 +71,46 @@ export default function ProduitDetail() {
           <button className="seneora-button seneora-button-dark seneora-product-add" onClick={ajouter} disabled={produit.stock <= 0}>
             {libelleBoutonAjout}
           </button>
+          <button className="seneora-button seneora-button-light" onClick={() => {
+            if (estDansWishlist(produit.id)) retirerWishlist(produit.id)
+            else ajouterWishlist({ id: produit.id, name: produit.name, price: produit.price, image: produit.image })
+          }} style={{ marginTop: '8px' }}>
+            {estDansWishlist(produit.id) ? 'Retirer des favoris ♥' : 'Ajouter aux favoris ♡'}
+          </button>
           {ajoute && <p className="seneora-product-added" role="status">L’article a été ajouté à votre panier.</p>}
           <button className="seneora-product-back" onClick={() => navigate('/panier')}>Voir mon panier <span aria-hidden="true">↗</span></button>
           <div className="seneora-product-detail-note"><strong>Livraison au Sénégal</strong><span>Dakar : généralement sous 24 h. Hors Dakar : environ 3 à 7 jours. Les frais sont affichés dans le panier avant le paiement.</span><Link to="/informations/livraison">Voir les détails de livraison</Link></div>
         </div>
       </section>
+
+      {produit && (
+        <section className="seneora-section" aria-label="Produits associés">
+          <div className="seneora-section-heading">
+            <div>
+              <p className="seneora-eyebrow">VOUS AIMEREZ AUSSI</p>
+              <h2>D’autres trouvailles de la même catégorie.</h2>
+            </div>
+          </div>
+          <div className="seneora-product-grid">
+            {produits
+              .filter((p) => p.id !== produit.id && p.categorie === produit.categorie)
+              .slice(0, 4)
+              .map((p) => (
+                <article key={p.id} className="seneora-product-card">
+                  <button className="seneora-product-image" onClick={() => navigate(`/products/${p.id}`)} aria-label={`Découvrir ${p.name}`}>
+                    <img src={p.image} alt={p.name} loading="lazy" />
+                    <span className="seneora-product-arrow" aria-hidden="true">↗</span>
+                  </button>
+                  <div className="seneora-product-details"><div><h3>{p.name}</h3><p>{p.categorie}</p></div><span className="seneora-product-price">{prix(p.price)}</span></div>
+                  <button className="seneora-add-button" onClick={() => {
+                    ajouterAuPanier({ id: p.id, name: p.name, price: p.price, image: p.image, description: p.description })
+                  }} disabled={p.stock <= 0}>{p.stock <= 0 ? 'Indisponible' : 'Ajouter au panier'}</button>
+                </article>
+              ))}
+          </div>
+        </section>
+      )}
+
       <Footer />
     </main>
   )

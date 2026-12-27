@@ -231,6 +231,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .seneora-cart-state .seneora-eyebrow { margin: 15px 0 10px; }
 .seneora-cart-success-icon { display: grid; place-items: center; width: 50px; height: 50px; border: 1px solid #b7a38f; border-radius: 50%; color: #4b172b; font: 24px 'Playfair Display', Georgia, serif; }
 .seneora-cart-state-actions { display: flex; align-items: center; gap: 23px; margin-top: 23px; }
+.seneora-shop-skeleton { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 29px 17px; margin: 30px 0 0; }
+.seneora-shop-skeleton-card { height: 420px; background: #ebe4de; border-radius: 2px; overflow: hidden; position: relative; }
+.seneora-shop-skeleton-card > div { position: absolute; inset: 0; background: linear-gradient(90deg, #ebe4de 25%, #f3efe9 50%, #ebe4de 75%); background-size: 200% 100%; animation: seneora-shimmer 1.5s infinite; border-radius: inherit; }
+@keyframes seneora-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.seneora-shop-skeleton-image { height: 290px; width: 100%; }
+.seneora-shop-skeleton-info { padding: 12px 0 0; height: 130px; }
+.seneora-shop-skeleton-line { height: 10px; background: #ebe4de; border-radius: 4px; margin-bottom: 8px; }
+.seneora-shop-skeleton-line.wide { width: 70%; }
+.seneora-shop-skeleton-line.price { width: 40%; margin-top: 4px; }
+.seneora-shop-wishlist { position: absolute; top: 11px; right: 11px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: #faf8f5eF; color: #4b172b; font-size: 14px; cursor: pointer; display: grid; place-items: center; z-index: 2; }
+.seneora-shop-wishlist:hover { background: #4b172b; color: #fff; }
+
 .seneora-cart-state-actions .seneora-text-link { font-size: 10px; }
 .seneora-cart-empty { min-height: 390px; }
 .seneora-cart-empty-icon { color: #b99b92; font: 65px 'Playfair Display', Georgia, serif; }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Footer from '../composants/Footer'
 import { useProduits } from '../hooks/useProduits'
@@ -7,14 +7,19 @@ import { usePanier } from '../context/usePanier'
 
 
 const univers = [
-  { nom: 'Femme', description: 'Des sillages délicats et affirmés.', image: '/images_Parf/femme.jpeg' },
-  { nom: 'Homme', description: 'Des notes fraîches, boisées, intenses.', image: '/images_Parf/Dior_home.jpeg' },
-  { nom: 'Mixte', description: 'Des fragrances à porter librement.', image: '/images_Parf/shaik_home.jpeg' },
+  { nom: 'Femme', description: 'Des sillages délicats et affirmés.', image: '/images_Parf/femme.jpeg', categorie: 'Femme' },
+  { nom: 'Homme', description: 'Des notes fraîches, boisées, intenses.', image: '/images_Parf/Dior_home.jpeg', categorie: 'Homme' },
+  { nom: 'Mixte', description: 'Des fragrances à porter librement.', image: '/images_Parf/shaik_home.jpeg', categorie: 'Mixte' },
+  { nom: 'Montres', description: 'Le détail qui accompagne chaque instant.', image: '/images_Parf/shaik_home.jpeg', categorie: 'Montres' },
+  { nom: 'Chaussures', description: 'Trouvez la paire qui complète votre allure.', image: '/images_Parf/femme.jpeg', categorie: 'Chaussures' },
 ]
 
 const prix = (montant: number) => `${montant.toLocaleString('fr-FR')} FCFA`
 
 export default function Home() {
+  useEffect(() => {
+    document.title = 'SALMANE_UNIVERS · Mode, Accessoires & Parfums'
+  }, [])
   const navigate = useNavigate()
   const { ajouterAuPanier } = usePanier()
   const { produits, loading: chargementProduits, erreur: erreurProduits, recharger } = useProduits()
@@ -65,12 +70,12 @@ export default function Home() {
 
       <section className="seneora-section seneora-univers" id="univers">
         <div className="seneora-section-heading">
-          <div><p className="seneora-eyebrow">TROUVEZ VOTRE UNIVERS</p><h2>Le parfum vous ressemble.</h2></div>
+          <div><p className="seneora-eyebrow">TROUVEZ VOTRE UNIVERS</p>          <h2>Trouvez votre univers.</h2></div>
           <p>Explorez nos inspirations et laissez-vous guider vers votre prochaine fragrance.</p>
         </div>
         <div className="seneora-univers-grid">
           {univers.map((item, index) => (
-            <button key={item.nom} className="seneora-univers-card" onClick={() => navigate(`/products?categorie=${item.nom}`)} aria-label={`Découvrir les parfums ${item.nom}`}>
+            <button key={item.nom} className="seneora-univers-card" onClick={() => navigate(`/products?categorie=${item.categorie}`)} aria-label={`Découvrir les ${item.nom}`}>
               <img src={item.image} alt={item.nom} loading="lazy" />
               <span className="seneora-univers-shade" />
               <span className="seneora-univers-number">0{index + 1}</span>
