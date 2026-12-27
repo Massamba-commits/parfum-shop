@@ -26,7 +26,7 @@ function expliquerErreurInscription(error: unknown) {
     return "Les inscriptions sont désactivées pour ce projet Supabase. Vérifiez Authentication > Settings > Allow new users to sign up."
   }
   if (message.includes('database error saving new user') || message.includes('database error creating user')) {
-    return "Supabase n'a pas pu créer le profil du compte. Vérifiez que le script supabase/setup-seneora.sql a bien été exécuté sur le projet SENEORA et consultez les journaux Auth."
+    return "Supabase n'a pas pu créer le profil du compte. Vérifiez que le script de configuration a bien été exécuté sur le projet Supabase et consultez les journaux Auth."
   }
   if (message.includes('weak_password') || message.includes('password should be at least')) {
     return 'Choisissez un mot de passe d’au moins 6 caractères.'
@@ -40,10 +40,10 @@ function expliquerErreurInscription(error: unknown) {
 function expliquerErreurConnexion(error: unknown) {
   const message = error instanceof Error ? error.message.toLowerCase() : ''
   if (message.includes('jwt') || message.includes('token has expired')) {
-    return 'La session Supabase est invalide ou expirée. Déconnectez-vous, actualisez la page et reconnectez-vous. Si le problème revient, vérifiez que l’URL et la clé Supabase de SENEORA viennent du même projet.'
+    return 'La session Supabase est invalide ou expirée. Déconnectez-vous, actualisez la page et reconnectez-vous. Si le problème revient, vérifiez que l’URL et la clé Supabase viennent du même projet.'
   }
   if (message.includes('failed to fetch') || message.includes('networkerror') || message.includes('fetch failed') || message.includes('load failed')) {
-    return 'Connexion au serveur impossible. Vérifiez votre accès Internet et la configuration Supabase du projet SENEORA, puis réessayez.'
+    return 'Connexion au serveur impossible. Vérifiez votre accès Internet et la configuration Supabase du projet, puis réessayez.'
   }
   return null
 }
@@ -153,9 +153,9 @@ export default function Login() {
   return (
     <main className="seneora-page seneora-auth-page">
       <section className="seneora-auth-layout">
-        <div className="seneora-auth-story"><Link to="/" className="seneora-auth-brand">SENEORA <span>PARFUMERIE</span></Link><p className="seneora-eyebrow">L’ART DE LA SIGNATURE</p><h1>Le parfum est<br /><em>une mémoire.</em></h1><p>Retrouvez votre espace SENEORA et poursuivez votre découverte de nos fragrances.</p><span className="seneora-auth-mark" aria-hidden="true">S</span></div>
+        <div className="seneora-auth-story"><Link to="/" className="seneora-auth-brand">SALMANE_UNIVERS <span>MODE · ACCESSOIRES · PARFUM</span></Link><p className="seneora-eyebrow">L’ART DE LA SIGNATURE</p><h1>Le parfum est<br /><em>une mémoire.</em></h1><p>Retrouvez votre espace SALMANE_UNIVERS et poursuivez votre découverte de nos collections.</p><span className="seneora-auth-mark" aria-hidden="true">S</span></div>
         <div className="seneora-auth-card">
-          <p className="seneora-eyebrow">VOTRE ESPACE SENEORA</p><h2>{mode === 'connexion' ? 'Heureux de vous retrouver.' : 'Bienvenue chez SENEORA.'}</h2><p className="seneora-auth-intro">{mode === 'connexion' ? 'Connectez-vous pour accéder à votre compte.' : 'Créez votre compte pour rejoindre notre maison.'}</p>
+          <p className="seneora-eyebrow">VOTRE ESPACE SALMANE_UNIVERS</p><h2>{mode === 'connexion' ? 'Heureux de vous retrouver.' : 'Bienvenue chez SALMANE_UNIVERS.'}</h2><p className="seneora-auth-intro">{mode === 'connexion' ? 'Connectez-vous pour accéder à votre compte.' : 'Créez votre compte pour rejoindre notre maison.'}</p>
           <div className="seneora-auth-tabs" role="group" aria-label="Choisir une action">
             <button type="button" aria-pressed={mode === 'connexion'} onClick={() => { setMode('connexion'); setErreur(''); setInformation('') }} className={mode === 'connexion' ? 'is-active' : ''}>Connexion</button>
             <button type="button" aria-pressed={mode === 'inscription'} onClick={() => { setMode('inscription'); setErreur(''); setInformation('') }} className={mode === 'inscription' ? 'is-active' : ''}>Créer un compte</button>

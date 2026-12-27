@@ -1,20 +1,25 @@
-# SENEORA — boutique de parfums
+# SALMANE_UNIVERS — mode, accessoires et parfumerie
 
-Application web de vente de parfums, en français et en FCFA. Le projet comprend un catalogue, un panier, la création de commandes, le paiement en ligne NabooPay, le suivi client des livraisons, un espace d’administration et des notifications e-mail de livraison.
+Application web de vente de vêtements homme et femme, de montres, de chaussures et de parfums, en français et en FCFA. Le projet comprend un catalogue catégorisé, un panier, la création de commandes, le paiement en ligne NabooPay, le suivi client des livraisons, un espace d’administration et des notifications e-mail de livraison.
 
 > Avant d’encaisser de vrais clients, activez le compte marchand NabooPay, configurez les secrets Supabase et testez le checkout et le webhook de bout en bout.
 
 ## Fonctionnalités
 
-- Accueil de marque, catalogue avec recherche, catégories et tri. Les fiches produit présentent les données disponibles (photo, description, catégorie, prix et disponibilité); le panier est sauvegardé dans le navigateur.
+- Accueil de marque, page Mode & accessoires, catalogue avec recherche, catégories et tri. Les fiches produit présentent les données disponibles (photo, description, catégorie, prix et disponibilité); le panier est sauvegardé dans le navigateur.
+- Catalogue regroupé par familles avec sous-catégories (Parfums : Femme/Homme/Mixte, Montres : Homme/Femme, Chaussures : Homme/Femme, Vêtements : Homme/Femme), chaque section avec compteur X / Y en haut à droite.
+- Recherche avec débounce (300 ms), tri par prix, filtres par catégorie, états de chargement en skeletons animés.
+- Bouton favori (♡/♥) sur chaque carte produit et fiche produit, persistant dans le navigateur (localStorage).
+- Produits associés ("Vous aimerez aussi") sur chaque fiche produit.
+- Balise `<title>` dynamique sur toutes les pages pour le SEO.
 - Inscription, connexion, confirmation d’adresse e-mail et réinitialisation du mot de passe via Supabase Auth.
 - Commande réservée aux clients connectés. Les prix, frais et stocks sont recalculés côté base avant l’enregistrement.
 - Panier guidé en trois étapes (panier, livraison, paiement), avec frais calculés selon la région, coordonnées du destinataire et nom du profil prérempli.
 - Estimation indicative avant paiement : Dakar généralement sous 24 h; hors Dakar environ 3 à 7 jours. Contact direct disponible par WhatsApp et e-mail.
 - Choix du paiement en ligne hébergé par NabooPay (Wave ou Orange Money) ou du règlement à la réception en espèces ou par mobile money; la confirmation en ligne repose sur un webhook NabooPay signé et vérifié côté serveur.
 - Si la confirmation NabooPay tarde, la page de retour conseille de consulter ses commandes avant de tenter un nouveau paiement.
-- Espace `/mes-commandes` : le client connecté voit ses propres commandes, leur paiement, l’avancement de la livraison, l’estimation et les coordonnées du livreur renseignées; il peut annuler avant la prise en charge par le livreur, avec e-mails au client et à SENEORA.
-- Contact avec enregistrement du message; depuis une commande, le formulaire peut inclure sa référence. Pour les clients connectés, une Edge Function Brevo envoie aussi une notification à l’adresse de contact SENEORA, avec réponse directe au client.
+- Espace `/mes-commandes` : le client connecté voit ses propres commandes, leur paiement, l’avancement de la livraison, l’estimation et les coordonnées du livreur renseignées; il peut annuler avant la prise en charge par le livreur, avec e-mails au client et à SALMANE_UNIVERS.
+- Contact avec enregistrement du message; depuis une commande, le formulaire peut inclure sa référence. Pour les clients connectés, une Edge Function Brevo envoie aussi une notification à l’adresse de contact de la boutique, avec réponse directe au client.
 - Pages d’informations accessibles depuis le pied de page : livraison, retours/remboursements, conditions de vente et confidentialité.
 - Administration `/admin` : aperçu, gestion complète des produits (ajout, modification, suppression et envoi de photo), commandes, livraisons, alertes persistantes d’annulation et messages; les nouvelles alertes client sont enregistrées dans Supabase avec compteur non lu et action de lecture; filtres par recherche et statut, paiement et dates pour les commandes, recherche/statut pour les livraisons; annulation sécurisée avant prise en charge, mise à jour de statut, transporteur, suivi, livreur et estimation; confirmation manuelle du paiement à la réception après livraison et marquage manuel d’un remboursement après confirmation auprès du prestataire.
 - Dans l’administration des livraisons, les informations sont enregistrées avec le bouton « Confirmer les informations »; le changement de statut est bloqué tant que les champs modifiés n’ont pas été confirmés. L’e-mail de statut affiche le nom et le téléphone du livreur s’ils sont renseignés.
@@ -110,7 +115,7 @@ Ajoutez les secrets dans **Supabase → Edge Functions → Secrets** (ou avec la
 | `PAYTECH_API_KEY`, `PAYTECH_API_SECRET` | Secrets historiques, à conserver uniquement si des commandes PayTech en attente doivent encore recevoir leur IPN. |
 | `BREVO_API_KEY` | Clé API Brevo autorisée pour l’envoi d’e-mails transactionnels. |
 | `SENEORA_FROM_EMAIL` | Adresse expéditeur vérifiée dans Brevo. |
-| `SENEORA_FROM_NAME` | Nom affiché comme expéditeur; facultatif, valeur par défaut `SENEORA`. |
+| `SENEORA_FROM_NAME` | Nom affiché comme expéditeur; facultatif, valeur par défaut `SALMANE_UNIVERS`. |
 | `SENEORA_CONTACT_EMAIL` | Destinataire des alertes de nouveaux messages; facultatif, l’adresse publique de contact sert de valeur par défaut. |
 
 La fonction de notification utilise l’API Brevo et `BREVO_API_KEY`, pas une clé SMTP. Le SMTP configuré dans Supabase Auth est un réglage distinct : il sert aux e-mails d’inscription et de réinitialisation de mot de passe.
@@ -130,7 +135,7 @@ npx supabase functions deploy seneora-notifier-livraison --project-ref <project-
 
 Ne désactivez pas la vérification JWT pour les fonctions qui requièrent une session utilisateur. La fonction NabooPay de création de checkout exige une session; son webhook public vérifie la signature HMAC sur le corps brut de la requête.
 
-Dans le tableau de bord NabooPay, enregistrez le webhook `https://<project-ref>.supabase.co/functions/v1/naboopay-webhook` pour l’événement de statut de paiement. La configuration du checkout fait supporter les frais de transaction par SENEORA; confirmez ce choix et les frais applicables avec NabooPay.
+Dans le tableau de bord NabooPay, enregistrez le webhook `https://<project-ref>.supabase.co/functions/v1/naboopay-webhook` pour l’événement de statut de paiement. La configuration du checkout fait supporter les frais de transaction par SALMANE_UNIVERS; confirmez ce choix et les frais applicables avec NabooPay.
 
 ## Paiement et livraison
 

@@ -90,7 +90,7 @@ export default function Contact() {
       if (!data?.saved) throw new Error('message_not_saved')
 
       const avertissements = []
-      if (!data.emailSent) avertissements.push("L'alerte e-mail à SENEORA n'a pas pu partir.")
+      if (!data.emailSent) avertissements.push("L'alerte e-mail à la boutique n'a pas pu partir.")
       if (!data.confirmationSent) avertissements.push("L'accusé de réception n'a pas pu être envoyé.")
       setErreurNotification(avertissements.join(' '))
       setMessageConfirmation(data.confirmationSent ? `Un accusé de réception a été envoyé à ${emailContact}.` : '')
@@ -113,7 +113,7 @@ export default function Contact() {
     <main className="seneora-page seneora-contact-page">
       <section className="seneora-contact-heading"><p className="seneora-eyebrow">NOUS SOMMES À VOTRE ÉCOUTE</p><h1>Parlons <em>parfum.</em></h1><p>Une question sur une fragrance ou votre commande ? Envoyez-nous un message.</p></section>
       <section className="seneora-contact-layout">
-        <div className="seneora-contact-aside"><p className="seneora-eyebrow">SENEORA PARFUMERIE</p><h2>Un conseil,<br /><em>une question ?</em></h2><p>Décrivez-nous ce que vous recherchez. Notre équipe vous répondra dès que possible.</p><a className="seneora-contact-whatsapp" href={SENEORA_WHATSAPP_URL} target="_blank" rel="noreferrer">Écrire sur WhatsApp · {SENEORA_WHATSAPP_LABEL} ↗</a><a className="seneora-contact-email" href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a><div className="seneora-contact-aside-rule" /><p className="seneora-contact-aside-note">Pour un conseil parfum, indiquez-nous les senteurs que vous aimez et l’occasion.</p><span className="seneora-contact-monogram" aria-hidden="true">S</span></div>
+        <div className="seneora-contact-aside"><p className="seneora-eyebrow">SALMANE_UNIVERS</p><h2>Un conseil,<br /><em>une question ?</em></h2><p>Décrivez-nous ce que vous recherchez. Notre équipe vous répondra dès que possible.</p><a className="seneora-contact-whatsapp" href={SENEORA_WHATSAPP_URL} target="_blank" rel="noreferrer">Écrire sur WhatsApp · {SENEORA_WHATSAPP_LABEL} ↗</a><a className="seneora-contact-email" href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a><div className="seneora-contact-aside-rule" /><p className="seneora-contact-aside-note">Pour un conseil, indiquez-nous l’article recherché et vos préférences.</p><span className="seneora-contact-monogram" aria-hidden="true">S</span></div>
         <div className="seneora-contact-form-wrap">
           {envoye ? (
             <div className="seneora-contact-success" role="status"><span aria-hidden="true">✓</span><p className="seneora-eyebrow">MESSAGE ENVOYÉ</p><h2>Merci de nous avoir écrit.</h2><p>Votre message est enregistré et notre équipe le consultera dans son espace de gestion. {messageConfirmation}</p>{erreurNotification && <p className="seneora-form-error" role="alert">{erreurNotification} Pour une demande urgente, contactez-nous par WhatsApp.</p>}<button className="seneora-text-link" onClick={() => setEnvoye(false)}>Envoyer un autre message</button></div>

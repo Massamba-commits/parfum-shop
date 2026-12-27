@@ -6,13 +6,37 @@ export interface Produit {
   price: number
   image: string
   description: string
-  categorie: 'Homme' | 'Femme' | 'Mixte'
+  categorie: (typeof CATEGORIES_PRODUIT)[number]
   stock: number
 }
 
+export const CATEGORIES_PRODUIT = [
+  'Homme',
+  'Femme',
+  'Mixte',
+  'Vêtements homme',
+  'Vêtements femme',
+  'Montres',
+  'Chaussures',
+] as const
+
 export type NouveauProduit = Omit<Produit, 'id'>
 export const TAILLE_MAX_IMAGE_PRODUIT = 5 * 1024 * 1024
+export const TAILLE_MAX_URL_IMAGE_PRODUIT = 2048
 const BUCKET_IMAGES_PRODUITS = 'produits-images'
+
+export const sourceImageProduitValide = (source: string): boolean => {
+  const valeur = source.trim()
+  if (!valeur || valeur.length > TAILLE_MAX_URL_IMAGE_PRODUIT || /\s/.test(valeur)) return false
+  if (valeur.startsWith('/') && !valeur.startsWith('//') && !valeur.includes('\\')) return true
+
+  try {
+    const url = new URL(valeur)
+    return url.protocol === 'https:' && !url.username && !url.password
+  } catch {
+    return false
+  }
+}
 
 // Lit le catalogue depuis le tableau de bord ou depuis les pages publiques.
 export const lireProduits = async (): Promise<Produit[]> => {
@@ -22,7 +46,10 @@ export const lireProduits = async (): Promise<Produit[]> => {
     .order('name')
 
   if (error) throw error
-  return data || []
+  return (data || []).map((produit) => ({
+    ...produit,
+    image: sourceImageProduitValide(produit.image) ? produit.image : '/images_Parf/image3.jpeg',
+  }))
 }
 
 // Crée un produit. La politique RLS de la base réserve cette action aux admins.
@@ -78,6 +105,19 @@ export const televerserImageProduit = async (fichier: File): Promise<string> => 
   }
   if (fichier.size > TAILLE_MAX_IMAGE_PRODUIT) {
     throw new Error('La photo ne doit pas dépasser 5 Mo.')
+  }
+
+  const contenu = new Uint8Array(await fichier.slice(0, 12).arrayBuffer())
+  const imageValide = fichier.type === 'image/jpeg'
+    ? contenu[0] === 0xff && contenu[1] === 0xd8 && contenu[2] === 0xff
+    : fichier.type === 'image/png'
+      ? contenu.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((octet, index) => contenu[index] === octet)
+      : contenu.length >= 12
+        && String.fromCharCode(...contenu.slice(0, 4)) === 'RIFF'
+        && String.fromCharCode(...contenu.slice(8, 12)) === 'WEBP'
+
+  if (!imageValide) {
+    throw new Error('Le contenu du fichier ne correspond pas à une image JPEG, PNG ou WebP valide.')
   }
 
   const chemin = `produits/${crypto.randomUUID()}.${extension}`

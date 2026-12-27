@@ -175,17 +175,17 @@ export default function SuiviCommandes() {
       const clientEmailEnvoye = data.customerEmailSent === true
       const adminEmailEnvoye = data.adminEmailSent === true
       const messageEmail = clientEmailEnvoye && adminEmailEnvoye
-        ? 'Un e-mail de confirmation vous a été envoyé et SENEORA a été notifiée.'
+        ? 'Un e-mail de confirmation vous a été envoyé et la boutique a été notifiée.'
         : clientEmailEnvoye
-          ? 'Votre commande est annulée et vous avez reçu un e-mail, mais SENEORA n’a pas pu être notifiée par e-mail. Contactez-nous pour confirmer.'
+          ? 'Votre commande est annulée et vous avez reçu un e-mail, mais la boutique n’a pas pu être notifiée par e-mail. Contactez-nous pour confirmer.'
           : adminEmailEnvoye
-            ? 'Votre commande est annulée et SENEORA a été notifiée, mais l’e-mail de confirmation n’a pas pu vous être envoyé.'
-            : 'Votre commande est annulée, mais les e-mails de notification n’ont pas pu être envoyés. Contactez SENEORA pour confirmer.'
+            ? 'Votre commande est annulée et la boutique a été notifiée, mais l’e-mail de confirmation n’a pas pu vous être envoyé.'
+            : 'Votre commande est annulée, mais les e-mails de notification n’ont pas pu être envoyés. Contactez la boutique pour confirmer.'
       const prestataire = commande.payment_method === 'naboopay' ? 'NabooPay' : 'PayTech'
       const messageRemboursement = data.paymentRequiresManualRefund === true
-        ? ` Le remboursement ${prestataire} doit encore être traité manuellement par SENEORA.`
+        ? ` Le remboursement ${prestataire} doit encore être traité manuellement par la boutique.`
         : commande.payment_status === 'pending'
-          ? ` Si vous aviez déjà validé le paiement ${prestataire}, contactez SENEORA pour vérifier la transaction.`
+          ? ` Si vous aviez déjà validé le paiement ${prestataire}, contactez la boutique pour vérifier la transaction.`
           : ''
       setRetoursAnnulation((valeurs) => ({
         ...valeurs,
@@ -215,7 +215,7 @@ export default function SuiviCommandes() {
   return (
     <main className="seneora-tracking-page">
       <header className="seneora-tracking-heading">
-        <p className="seneora-eyebrow">VOTRE ESPACE SENEORA</p>
+        <p className="seneora-eyebrow">VOTRE ESPACE SALMANE_UNIVERS</p>
         <h1>Mes commandes</h1>
         <p>Retrouvez vos achats et suivez chaque étape de leur livraison.</p>
       </header>
@@ -260,9 +260,9 @@ export default function SuiviCommandes() {
                 {/* Les webhooks du prestataire confirment les paiements en ligne. */}
                 {paiementEnAttente && <div className="seneora-tracking-payment-notice is-pending" role="status"><strong>Paiement en attente de confirmation</strong><p>Nous attendons la confirmation du prestataire. Votre commande sera préparée dès que le paiement sera validé. Si vous venez de payer, patientez quelques instants puis actualisez cette page.</p></div>}
                 {paiementAReception && <div className="seneora-tracking-payment-notice is-pending" role="status"><strong>Règlement à la réception</strong><p>Le total de {formaterMontant(commande.total)} sera à régler au livreur {commande.payment_method === 'cash_on_delivery' ? 'en espèces' : 'par mobile money'} après réception de la commande.</p></div>}
-                {commande.statut === 'annulée' && <div className="seneora-tracking-payment-notice is-failed" role="status"><strong>Commande annulée</strong><p>{paiementConfirme ? 'Le paiement en ligne est toujours enregistré comme payé. SENEORA doit traiter le remboursement manuellement.' : 'Cette commande ne sera pas préparée.'}</p></div>}
-                {commande.statut !== 'annulée' && paiementConfirme && <div className="seneora-tracking-payment-notice is-paid" role="status"><strong>Paiement confirmé</strong><p>{['paytech', 'naboopay'].includes(commande.payment_method || '') ? `Votre paiement en ligne est validé par ${commande.payment_method === 'naboopay' ? 'NabooPay' : 'PayTech'}.` : 'SENEORA a confirmé la réception de votre paiement à la livraison.'} La boutique peut maintenant préparer votre commande.</p></div>}
-                {commande.statut !== 'annulée' && paiementEchoue && <div className="seneora-tracking-payment-notice is-failed" role="status"><strong>Paiement non confirmé</strong><p>Cette commande n’a pas été validée. Contactez SENEORA avant de repasser commande afin d’éviter un doublon.</p></div>}
+                {commande.statut === 'annulée' && <div className="seneora-tracking-payment-notice is-failed" role="status"><strong>Commande annulée</strong><p>{paiementConfirme ? 'Le paiement en ligne est toujours enregistré comme payé. La boutique doit traiter le remboursement manuellement.' : 'Cette commande ne sera pas préparée.'}</p></div>}
+                {commande.statut !== 'annulée' && paiementConfirme && <div className="seneora-tracking-payment-notice is-paid" role="status"><strong>Paiement confirmé</strong><p>{['paytech', 'naboopay'].includes(commande.payment_method || '') ? `Votre paiement en ligne est validé par ${commande.payment_method === 'naboopay' ? 'NabooPay' : 'PayTech'}.` : 'SALMANE_UNIVERS a confirmé la réception de votre paiement à la livraison.'} La boutique peut maintenant préparer votre commande.</p></div>}
+                {commande.statut !== 'annulée' && paiementEchoue && <div className="seneora-tracking-payment-notice is-failed" role="status"><strong>Paiement non confirmé</strong><p>Cette commande n’a pas été validée. Contactez SALMANE_UNIVERS avant de repasser commande afin d’éviter un doublon.</p></div>}
 
                 <section className="seneora-tracking-delivery" aria-label={`Suivi de livraison de la commande ${commande.id}`}>
                   <div className="seneora-tracking-section-title"><div><p className="seneora-eyebrow">LIVRAISON</p><h3>{commande.statut === 'annulée' ? 'Commande annulée' : livraison?.statut || 'En attente de préparation'}</h3></div>
@@ -301,7 +301,7 @@ export default function SuiviCommandes() {
                   {retoursAnnulation[commande.id] && <p className={retoursAnnulation[commande.id].erreur ? 'seneora-cancel-feedback is-error' : 'seneora-cancel-feedback'} role={retoursAnnulation[commande.id].erreur ? 'alert' : 'status'}>{retoursAnnulation[commande.id].message}</p>}
                   {peutAnnuler && <button className="seneora-cancel-order-button" type="button" disabled={annulationEnCours !== null} onClick={() => setCommandeAnnulation(commande)}>Annuler cette commande</button>}
                   <Link className="seneora-tracking-contact-link" to={`/contact?commande=${commande.id}`}>
-                    Une question sur cette commande ? Contacter SENEORA <span aria-hidden="true">↗</span>
+                    Une question sur cette commande ? Contacter SALMANE_UNIVERS <span aria-hidden="true">↗</span>
                   </Link>
                 </div>
               </article>
@@ -314,12 +314,12 @@ export default function SuiviCommandes() {
           title={`Annuler la commande n° ${commandeAnnulation.id} ?`}
           description={(
             <>
-              <p>Cette annulation est définitive. SENEORA sera avertie et un e-mail de confirmation vous sera envoyé.</p>
+              <p>Cette annulation est définitive. La boutique sera avertie et un e-mail de confirmation vous sera envoyé.</p>
               {['paid', 'completed'].includes(commandeAnnulation.payment_status || '') && (
-                <p className="is-warning">Le paiement en ligne est déjà confirmé. L’annulation ne déclenche pas automatiquement le remboursement ; SENEORA devra le traiter manuellement auprès du prestataire.</p>
+                <p className="is-warning">Le paiement en ligne est déjà confirmé. L’annulation ne déclenche pas automatiquement le remboursement ; la boutique devra le traiter manuellement auprès du prestataire.</p>
               )}
               {commandeAnnulation.payment_status === 'pending' && (
-                <p className="is-warning">Si vous avez déjà validé le paiement en ligne, SENEORA devra vérifier la transaction avant tout remboursement.</p>
+                <p className="is-warning">Si vous avez déjà validé le paiement en ligne, la boutique devra vérifier la transaction avant tout remboursement.</p>
               )}
             </>
           )}

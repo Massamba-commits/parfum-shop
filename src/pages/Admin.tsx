@@ -4,10 +4,13 @@ import ConfirmationDialog from '../composants/ConfirmationDialog'
 import { useAuth } from '../context/useAuth'
 import {
   ajouterProduit,
+  CATEGORIES_PRODUIT,
   lireProduits,
   modifierProduit,
   supprimerImageProduit,
   supprimerProduit,
+  sourceImageProduitValide,
+  TAILLE_MAX_URL_IMAGE_PRODUIT,
   televerserImageProduit,
   type NouveauProduit,
   type Produit,
@@ -131,6 +134,8 @@ export default function Admin() {
   const [actionEnCours, setActionEnCours] = useState<string | null>(null)
   const [tentative, setTentative] = useState(0)
   const [rechercheCommandes, setRechercheCommandes] = useState('')
+  const [rechercheProduits, setRechercheProduits] = useState('')
+  const [categorieProduitsFiltre, setCategorieProduitsFiltre] = useState<Produit['categorie'] | 'Tous'>('Tous')
   const [statutCommandeFiltre, setStatutCommandeFiltre] = useState('tous')
   const [paiementCommandeFiltre, setPaiementCommandeFiltre] = useState('tous')
   const [dateCommandeDebut, setDateCommandeDebut] = useState('')
@@ -210,7 +215,7 @@ export default function Admin() {
   // L'aperçu utilise le fichier local avant l'envoi, puis l'URL en base en édition.
   useEffect(() => {
     if (!fichierImageProduit) {
-      setApercuImageProduit(formulaireProduit.image)
+      setApercuImageProduit(sourceImageProduitValide(formulaireProduit.image) ? formulaireProduit.image : '')
       return
     }
 
@@ -287,8 +292,16 @@ export default function Admin() {
       setErreurAction('Le prix doit être positif et le stock doit être un nombre entier positif ou nul.')
       return
     }
+    if (!formulaireProduit.name.trim() || !formulaireProduit.description.trim()) {
+      setErreurAction('Saisissez un nom et une description pour le produit.')
+      return
+    }
     if (!fichierImageProduit && !formulaireProduit.image.trim()) {
       setErreurAction('Ajoutez une photo ou indiquez son adresse URL.')
+      return
+    }
+    if (!fichierImageProduit && !sourceImageProduitValide(formulaireProduit.image)) {
+      setErreurAction('Utilisez une adresse HTTPS ou un chemin local commençant par /.')
       return
     }
 
@@ -662,6 +675,14 @@ export default function Admin() {
   const notificationsNonLues = notifications.filter((notification) => !notification.lu).length
   const commandesEnAttente = commandes.filter(c => c.statut === 'en attente').length
   const commandesAnnulees = commandes.filter(c => c.statut === 'annulée').length
+  const produitsFiltres = useMemo(() => {
+    const terme = rechercheProduits.trim().toLocaleLowerCase('fr')
+    return produits.filter((produit) => {
+      const correspondCategorie = categorieProduitsFiltre === 'Tous' || produit.categorie === categorieProduitsFiltre
+      const correspondRecherche = !terme || `${produit.name} ${produit.description}`.toLocaleLowerCase('fr').includes(terme)
+      return correspondCategorie && correspondRecherche
+    })
+  }, [categorieProduitsFiltre, produits, rechercheProduits])
 
   const statutCouleur: Record<string, string> = {
     'en attente': 'seneora-status seneora-status-attente',
@@ -680,7 +701,7 @@ export default function Admin() {
       {/* ───── NAVBAR ADMIN ───── */}
       <nav className="seneora-admin-nav">
         <div className="flex items-center gap-3">
-          <span className="seneora-admin-brand">SENEORA</span>
+          <span className="seneora-admin-brand">SALMANE_UNIVERS</span>
           <span className="seneora-admin-badge">ADMINISTRATION</span>
         </div>
         <div className="flex items-center gap-4">
@@ -727,7 +748,7 @@ export default function Admin() {
         {/* ───── ONGLETS ───── */}
         <div className="seneora-admin-tabs" role="tablist" aria-label="Sections du tableau de bord">
           {(['stats', 'produits', 'commandes', 'livraisons', 'notifications', 'messages'] as const).map((o) => (
-            <button key={o} onClick={() => setOnglet(o)} aria-selected={onglet === o} role="tab"
+            <button key={o} id={`admin-tab-${o}`} aria-controls={`admin-panel-${o}`} tabIndex={onglet === o ? 0 : -1} onClick={() => setOnglet(o)} aria-selected={onglet === o} role="tab"
               className={onglet === o ? 'is-active' : ''}>
               {o === 'stats' ? 'Vue générale' : o === 'produits' ? `Produits${produits.length ? ` (${produits.length})` : ''}` : o === 'commandes' ? 'Commandes' : o === 'livraisons' ? `Livraisons${livraisons.length ? ` (${livraisons.length})` : ''}` : o === 'notifications' ? 'Alertes' : 'Messages'}
               {o === 'notifications' && notificationsNonLues > 0 && (
@@ -740,12 +761,13 @@ export default function Admin() {
           ))}
         </div>
 
-        {loading ? (
-          <div className="seneora-admin-loading" role="status">
-            <p>Chargement des données…</p>
-          </div>
-        ) : (
-          <>
+        <div id={`admin-panel-${onglet}`} role="tabpanel" aria-labelledby={`admin-tab-${onglet}`} tabIndex={0}>
+          {loading ? (
+            <div className="seneora-admin-loading" role="status">
+              <p>Chargement des données…</p>
+            </div>
+          ) : (
+            <>
             {/* Chaque modification passe par le client Supabase connecté et ses règles RLS admin. */}
             {onglet === 'produits' && (
               <section className="seneora-admin-products" aria-label="Gestion des produits">
@@ -772,16 +794,14 @@ export default function Admin() {
                     </label>
                     <label>Catégorie
                       <select value={formulaireProduit.categorie} onChange={(event) => setFormulaireProduit((formulaire) => ({ ...formulaire, categorie: event.target.value as Produit['categorie'] }))}>
-                        <option value="Homme">Homme</option>
-                        <option value="Femme">Femme</option>
-                        <option value="Mixte">Mixte</option>
+                        {CATEGORIES_PRODUIT.map((categorie) => <option key={categorie} value={categorie}>{categorie}</option>)}
                       </select>
                     </label>
                     <label>Stock disponible
                       <input required type="number" min="0" step="1" value={formulaireProduit.stock} onChange={(event) => setFormulaireProduit((formulaire) => ({ ...formulaire, stock: event.target.value }))} />
                     </label>
                     <label className="seneora-admin-product-description">Description
-                      <textarea required rows={4} maxLength={2000} value={formulaireProduit.description} onChange={(event) => setFormulaireProduit((formulaire) => ({ ...formulaire, description: event.target.value }))} placeholder="Décrivez la fragrance, ses notes et ses particularités." />
+                      <textarea required rows={4} maxLength={2000} value={formulaireProduit.description} onChange={(event) => setFormulaireProduit((formulaire) => ({ ...formulaire, description: event.target.value }))} placeholder="Décrivez le produit, ses matières, ses détails ou ses notes." />
                     </label>
                     <label>Photo du produit
                       <input
@@ -796,8 +816,8 @@ export default function Admin() {
                       <small>Formats JPEG, PNG ou WebP. Taille maximale : 5 Mo.</small>
                     </label>
                     <label>Ou adresse URL de la photo
-                      <input type="text" maxLength={2048} value={formulaireProduit.image} onChange={(event) => setFormulaireProduit((formulaire) => ({ ...formulaire, image: event.target.value }))} placeholder="https://… ou /images_Parf/…" />
-                      <small>Si un fichier est choisi, il remplace cette URL lors de l’enregistrement.</small>
+                      <input type="text" inputMode="url" maxLength={TAILLE_MAX_URL_IMAGE_PRODUIT} value={formulaireProduit.image} onChange={(event) => setFormulaireProduit((formulaire) => ({ ...formulaire, image: event.target.value }))} placeholder="https://… ou /images_Parf/…" />
+                      <small>Adresse HTTPS ou chemin local. Si un fichier est choisi, il remplace cette adresse.</small>
                     </label>
                   </div>
 
@@ -820,7 +840,7 @@ export default function Admin() {
                     <p className="seneora-eyebrow">CATALOGUE</p>
                     <h2>Produits enregistrés</h2>
                   </div>
-                  <span>{produits.length} produit{produits.length === 1 ? '' : 's'}</span>
+                  <span>{produitsFiltres.length} sur {produits.length} produit{produits.length === 1 ? '' : 's'}</span>
                 </div>
 
                 {chargementProduits ? (
@@ -833,8 +853,24 @@ export default function Admin() {
                 ) : produits.length === 0 ? (
                   <p className="seneora-admin-empty">Aucun produit pour le moment. Utilisez le formulaire ci-dessus pour commencer le catalogue.</p>
                 ) : (
+                  <>
+                    <div className="seneora-admin-product-filters">
+                      <label>Rechercher un produit
+                        <input type="search" value={rechercheProduits} onChange={(event) => setRechercheProduits(event.target.value)} placeholder="Nom ou description" />
+                      </label>
+                      <label>Catégorie
+                        <select value={categorieProduitsFiltre} onChange={(event) => setCategorieProduitsFiltre(event.target.value as Produit['categorie'] | 'Tous')}>
+                          <option value="Tous">Toutes les catégories</option>
+                          {CATEGORIES_PRODUIT.map((categorie) => <option key={categorie} value={categorie}>{categorie}</option>)}
+                        </select>
+                      </label>
+                      {(rechercheProduits || categorieProduitsFiltre !== 'Tous') && <button type="button" className="seneora-admin-product-secondary" onClick={() => { setRechercheProduits(''); setCategorieProduitsFiltre('Tous') }}>Effacer les filtres</button>}
+                    </div>
+                    {produitsFiltres.length === 0 ? (
+                      <p className="seneora-admin-empty">Aucun produit ne correspond à ces filtres.</p>
+                    ) : (
                   <div className="seneora-admin-products-list">
-                    {produits.map((produit) => (
+                    {produitsFiltres.map((produit) => (
                       <article key={produit.id} className="seneora-admin-product-card">
                         <img src={produit.image} alt={produit.name} />
                         <div className="seneora-admin-product-card-info">
@@ -854,7 +890,9 @@ export default function Admin() {
                       </article>
                     ))}
                   </div>
-                )}
+                    )}
+                    </>
+                  )}
               </section>
             )}
 
@@ -1014,7 +1052,7 @@ export default function Admin() {
                     <div className="seneora-admin-delivery-heading"><div><p className="seneora-eyebrow">COMMANDE #{l.commande_id}</p><h2>{l.nom_destinataire}</h2><p>{l.telephone} · {l.commune}, {l.region}</p></div><select aria-label={`État de livraison commande ${l.commande_id}`} value={l.statut} disabled={actionEnCours === `livraison-${l.id}` || Boolean(brouillonsLivraison[l.id])} onChange={(e) => void modifierLivraison(l.id, { statut: e.target.value })}>{['à préparer', 'prête', 'prise en charge', 'en cours', 'livrée', 'échec', 'retournée'].map(s => <option key={s}>{s}</option>)}</select></div>
                     <p className="seneora-admin-delivery-address">{l.adresse}{l.instructions ? ` · Note : ${l.instructions}` : ''}</p>
                     {/* Le nom et le téléphone identifient le livreur affecté; le transporteur reste l'entreprise ou le service. */}
-                    <div className="seneora-admin-delivery-fields"><label>Transporteur<input value={brouillonsLivraison[l.id]?.transporteur ?? l.transporteur} placeholder="Ex. coursier SENEORA" onChange={(e) => modifierBrouillonLivraison(l, 'transporteur', e.target.value)} /></label><label>Numéro de suivi<input value={brouillonsLivraison[l.id]?.numero_suivi ?? l.numero_suivi} placeholder="Référence de livraison" onChange={(e) => modifierBrouillonLivraison(l, 'numero_suivi', e.target.value)} /></label><label>Nom du livreur<input value={brouillonsLivraison[l.id]?.livreur_nom ?? l.livreur_nom} placeholder="Nom du livreur" onChange={(e) => modifierBrouillonLivraison(l, 'livreur_nom', e.target.value)} /></label><label>Téléphone du livreur<input type="tel" value={brouillonsLivraison[l.id]?.livreur_telephone ?? l.livreur_telephone} placeholder="Ex. +221 77 000 00 00" onChange={(e) => modifierBrouillonLivraison(l, 'livreur_telephone', e.target.value)} /></label><label>Date estimée de livraison<input type="date" value={brouillonsLivraison[l.id]?.date_livraison_estimee ?? l.date_livraison_estimee ?? ''} onChange={(e) => modifierBrouillonLivraison(l, 'date_livraison_estimee', e.target.value)} /></label></div>
+                    <div className="seneora-admin-delivery-fields"><label>Transporteur<input value={brouillonsLivraison[l.id]?.transporteur ?? l.transporteur} placeholder="Ex. coursier de la boutique" onChange={(e) => modifierBrouillonLivraison(l, 'transporteur', e.target.value)} /></label><label>Numéro de suivi<input value={brouillonsLivraison[l.id]?.numero_suivi ?? l.numero_suivi} placeholder="Référence de livraison" onChange={(e) => modifierBrouillonLivraison(l, 'numero_suivi', e.target.value)} /></label><label>Nom du livreur<input value={brouillonsLivraison[l.id]?.livreur_nom ?? l.livreur_nom} placeholder="Nom du livreur" onChange={(e) => modifierBrouillonLivraison(l, 'livreur_nom', e.target.value)} /></label><label>Téléphone du livreur<input type="tel" value={brouillonsLivraison[l.id]?.livreur_telephone ?? l.livreur_telephone} placeholder="Ex. +221 77 000 00 00" onChange={(e) => modifierBrouillonLivraison(l, 'livreur_telephone', e.target.value)} /></label><label>Date estimée de livraison<input type="date" value={brouillonsLivraison[l.id]?.date_livraison_estimee ?? l.date_livraison_estimee ?? ''} onChange={(e) => modifierBrouillonLivraison(l, 'date_livraison_estimee', e.target.value)} /></label></div>
                     <div className="mt-3 flex flex-wrap items-center gap-3">
                       <button type="button" disabled={actionEnCours === `livraison-${l.id}`} onClick={() => void confirmerInformationsLivraison(l)} className="rounded bg-[#4b172b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#64253d] disabled:cursor-wait disabled:opacity-60">{actionEnCours === `livraison-${l.id}` ? 'Enregistrement…' : informationsLivraisonsConfirmees[l.id] ? 'Informations confirmées ✓' : 'Confirmer les informations'}</button>
                       <p className="text-xs text-gray-500">Confirme les informations avant de changer le statut : le nom et le téléphone du livreur seront ajoutés à l’e-mail envoyé au client.</p>
@@ -1124,6 +1162,7 @@ export default function Admin() {
           </>
         )}
       </div>
+      </div>
       {commandeAnnulationSelectionnee && (
         <ConfirmationDialog
           title={`Annuler la commande n° ${commandeAnnulationSelectionnee.id} ?`}
@@ -1150,7 +1189,7 @@ export default function Admin() {
           description={(
             <>
               <p>Cette action retire définitivement ce produit du catalogue de la boutique.</p>
-              <p>La photo envoyée dans le stockage SENEORA sera également supprimée. Les photos hébergées ailleurs ne sont pas modifiées.</p>
+              <p>La photo envoyée dans le stockage de la boutique sera également supprimée. Les photos hébergées ailleurs ne sont pas modifiées.</p>
             </>
           )}
           confirmLabel="Supprimer le produit"

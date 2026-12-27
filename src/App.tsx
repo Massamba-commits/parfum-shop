@@ -11,6 +11,7 @@ import Admin   from './pages/Admin'
 import PaymentResult from './pages/PaymentResult'
 import SuiviCommandes from './pages/SuiviCommandes'
 import Informations from './pages/Informations'
+import ModeAccessoires from './pages/ModeAccessoires'
 import { PanierProvider } from './context/PanierContext'
 import { AuthProvider }   from './context/AuthContext'
 
@@ -24,6 +25,7 @@ function App() {
               {/* Pages avec Navbar */}
               <Route path="/" element={<><Navbar /><Home /></>} />
               <Route path="/products" element={<><Navbar /><Shop /></>} />
+              <Route path="/mode" element={<><Navbar /><ModeAccessoires /></>} />
               <Route path="/products/:id" element={<><Navbar /><ProduitDetail /></>} />
               <Route path="/panier"   element={<><Navbar /><Panier /></>} />
               <Route path="/contact"  element={<><Navbar /><Contact /></>} />
