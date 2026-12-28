@@ -84,7 +84,7 @@ Deno.serve(async (request: Request) => {
   const brevoApiKey = Deno.env.get('BREVO_API_KEY')
   const senderEmail = Deno.env.get('SENEORA_FROM_EMAIL')
   const senderName = Deno.env.get('SENEORA_FROM_NAME') || 'SALMANE_UNIVERS'
-  const contactEmail = Deno.env.get('SENEORA_CONTACT_EMAIL') || 'paparafinha20@gmail.com'
+  const contactEmail = Deno.env.get('SENEORA_CONTACT_EMAIL')
   const { data: compteClient, error: compteClientError } = await serviceClient.auth.admin.getUserById(commande.user_id)
   if (compteClientError) console.error('Could not load cancellation customer:', compteClientError.message)
   const emailClient = compteClient?.user?.email || (demandeParClient ? user.email : null)
@@ -97,6 +97,7 @@ Deno.serve(async (request: Request) => {
       paymentRequiresManualRefund: annulation.payment_requires_manual_refund === true,
     })
   }
+  if (!contactEmail) console.error('SENEORA_CONTACT_EMAIL is not configured; skipping the shop notification')
 
   const items = Array.isArray(commande.items) ? commande.items as Array<Record<string, unknown>> : []
   const lignes = items.map((item) => {
@@ -169,12 +170,13 @@ Deno.serve(async (request: Request) => {
   const lienClient = emailClient ? `<a href="mailto:${escapeHtml(emailClient)}">${escapeHtml(emailClient)}</a>` : 'e-mail indisponible'
   const htmlAdmin = `<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,sans-serif;color:#29241f;font-size:14px;line-height:1.6"><main style="max-width:560px;margin:auto;padding:20px;background:#fff;border:1px solid #e9e1d9"><p style="color:#8b555d;font-size:12px;font-weight:bold;letter-spacing:2px">SALMANE_UNIVERS · ADMINISTRATION</p><h1 style="color:#4b172b;font-size:20px">Commande annulée</h1><p>Client : ${escapeHtml(nomClient)} · ${lienClient}</p>${htmlCommun}${commande.payment_status === 'pending' ? `<p>Vérifier auprès de ${escapeHtml(prestataire)} qu’aucun paiement n’a été capturé après l’annulation.</p>` : ''}</main></body></html>`
 
+  const adminRecipient = contactEmail ? { email: contactEmail, name: 'SALMANE_UNIVERS' } : null
   const [customerEmailSent, adminEmailSent] = await Promise.all([
     emailClient
       ? envoyerEmail({ email: emailClient, name: nomClient }, sujet, texteClient, htmlClient)
       : Promise.resolve(false),
-    demandeParClient
-      ? envoyerEmail({ email: contactEmail, name: 'SALMANE_UNIVERS' }, sujet, texteAdmin, htmlAdmin)
+    demandeParClient && adminRecipient
+      ? envoyerEmail(adminRecipient, sujet, texteAdmin, htmlAdmin)
       : Promise.resolve(false),
   ])
   console.info('Order cancellation emails completed', { customerEmailSent, adminEmailSent, commandeId, demandeParClient })

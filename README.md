@@ -19,7 +19,7 @@ Application web de vente de vêtements homme et femme, de montres, de chaussures
 - Choix du paiement en ligne hébergé par NabooPay (Wave ou Orange Money) ou du règlement à la réception en espèces ou par mobile money; la confirmation en ligne repose sur un webhook NabooPay signé et vérifié côté serveur.
 - Si la confirmation NabooPay tarde, la page de retour conseille de consulter ses commandes avant de tenter un nouveau paiement.
 - Espace `/mes-commandes` : le client connecté voit ses propres commandes, leur paiement, l’avancement de la livraison, l’estimation et les coordonnées du livreur renseignées; il peut annuler avant la prise en charge par le livreur, avec e-mails au client et à SALMANE_UNIVERS.
-- Contact avec enregistrement du message; depuis une commande, le formulaire peut inclure sa référence. Pour les clients connectés, une Edge Function Brevo envoie aussi une notification à l’adresse de contact de la boutique, avec réponse directe au client.
+- Contact avec enregistrement du message; depuis une commande, le formulaire peut inclure sa référence. La notification e-mail vers la boutique exige une session utilisateur valide; pour les clients connectés, une Edge Function Brevo envoie aussi une notification à l’adresse de contact de la boutique, avec réponse directe au client.
 - Pages d’informations accessibles depuis le pied de page : livraison, retours/remboursements, conditions de vente et confidentialité.
 - Administration `/admin` : aperçu, gestion complète des produits (ajout, modification, suppression et envoi de photo), commandes, livraisons, alertes persistantes d’annulation et messages; les nouvelles alertes client sont enregistrées dans Supabase avec compteur non lu et action de lecture; filtres par recherche et statut, paiement et dates pour les commandes, recherche/statut pour les livraisons; annulation sécurisée avant prise en charge, mise à jour de statut, transporteur, suivi, livreur et estimation; confirmation manuelle du paiement à la réception après livraison et marquage manuel d’un remboursement après confirmation auprès du prestataire.
 - Dans l’administration des livraisons, les informations sont enregistrées avec le bouton « Confirmer les informations »; le changement de statut est bloqué tant que les champs modifiés n’ont pas été confirmés. L’e-mail de statut affiche le nom et le téléphone du livreur s’ils sont renseignés.
@@ -48,7 +48,10 @@ Créez un fichier `.env` à la racine :
 ```env
 VITE_SUPABASE_URL=https://<project-ref>.supabase.co
 VITE_SUPABASE_KEY=<publishable-ou-anon-key>
+VITE_SENEORA_CONTACT_EMAIL=adresse-metier@example.com
 ```
+
+`VITE_SENEORA_CONTACT_EMAIL` est l’adresse affichée publiquement dans le pied de page, la page contact et les pages d’informations. Elle est exposée au navigateur par Vite : utilisez une adresse d’entreprise, jamais un secret. Si elle est absente, les liens e-mail sont masqués et les pages renvoient vers le formulaire ou WhatsApp.
 
 La clé du navigateur doit être la clé publishable/anon. Ne mettez jamais `service_role`, `sb_secret_*`, une clé NabooPay, une clé PayTech historique, une clé Brevo ou une clé SMTP dans une variable `VITE_*`. Ne commitez pas `.env`.
 
@@ -116,7 +119,7 @@ Ajoutez les secrets dans **Supabase → Edge Functions → Secrets** (ou avec la
 | `BREVO_API_KEY` | Clé API Brevo autorisée pour l’envoi d’e-mails transactionnels. |
 | `SENEORA_FROM_EMAIL` | Adresse expéditeur vérifiée dans Brevo. |
 | `SENEORA_FROM_NAME` | Nom affiché comme expéditeur; facultatif, valeur par défaut `SALMANE_UNIVERS`. |
-| `SENEORA_CONTACT_EMAIL` | Destinataire des alertes de nouveaux messages; facultatif, l’adresse publique de contact sert de valeur par défaut. |
+| `SENEORA_CONTACT_EMAIL` | Destinataire des alertes de nouveaux messages et des notifications d’annulation; facultatif. Sans cette variable, le message est enregistré mais les e-mails internes ne sont pas envoyés. |
 
 La fonction de notification utilise l’API Brevo et `BREVO_API_KEY`, pas une clé SMTP. Le SMTP configuré dans Supabase Auth est un réglage distinct : il sert aux e-mails d’inscription et de réinitialisation de mot de passe.
 
@@ -146,7 +149,7 @@ L’administration met à jour la livraison, confirme les règlements reçus et 
 ## Déploiement sur Vercel
 
 1. Importez le dépôt dans Vercel et laissez le **Root Directory** à la racine du dépôt (`./`).
-2. Configurez les variables `VITE_SUPABASE_URL` et `VITE_SUPABASE_KEY` pour les environnements voulus (Preview/Production).
+2. Configurez les variables `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` et `VITE_SENEORA_CONTACT_EMAIL` pour les environnements voulus (Preview/Production).
 3. Build command : `npm run build`; output directory : `dist`; install command : `npm install` (ou la détection automatique équivalente).
 4. Déployez, puis ajoutez le domaine Vercel dans les URLs autorisées de Supabase Auth et mettez `SITE_URL` à jour dans les secrets Supabase.
 5. Vérifiez les retours NabooPay et les liens Auth depuis le domaine HTTPS, y compris sur téléphone.

@@ -54,7 +54,7 @@ export default function Informations() {
         <h2>Suivre une commande</h2>
         <p>Connectez-vous à votre compte et ouvrez <Link to="/mes-commandes">Mes commandes</Link>. Vous y retrouverez l’avancement, le mode de paiement, le statut du règlement et les informations de livraison renseignées par SALMANE_UNIVERS. Vous pouvez annuler une commande depuis cette page tant qu’elle n’a pas été prise en charge par le livreur.</p>
         <WhatsAppLink>Nous contacter sur WhatsApp au {SENEORA_WHATSAPP_LABEL}</WhatsAppLink>
-        <p>Vous pouvez aussi nous écrire à <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</p>
+        <p>{SENEORA_CONTACT_EMAIL ? <>Vous pouvez aussi nous écrire à <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</> : <>Contactez-nous via le formulaire de contact.</>}</p>
       </section>}
 
       {valideSection === 'retours' && <section className="seneora-info-content">
@@ -65,7 +65,7 @@ export default function Informations() {
         <p>Les frais directs de renvoi peuvent être à la charge du client, sauf si le produit livré n’est pas le bon. En cas de rétractation, les sommes versées doivent être remboursées au plus tard dans les quinze jours suivant la notification, dans les mêmes conditions de paiement, sous réserve des règles applicables.</p>
         <p>Nous confirmerons avec vous les modalités de retour avant tout envoi. Ne retournez pas un article sans avoir d’abord contacté SALMANE_UNIVERS.</p>
         <WhatsAppLink>Demander de l’aide sur WhatsApp au {SENEORA_WHATSAPP_LABEL}</WhatsAppLink>
-        <p>Vous pouvez également soumettre votre demande à <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</p>
+        <p>{SENEORA_CONTACT_EMAIL ? <>Vous pouvez également soumettre votre demande à <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</> : <>Contactez-nous via le formulaire de contact.</>}</p>
         <p className="seneora-info-source">Référence : décret sénégalais n° 2008-718 relatif au commerce électronique, notamment ses articles 12, 14, 17 et 21.</p>
       </section>}
 
@@ -78,7 +78,7 @@ export default function Informations() {
         <p>Les délais, frais et modalités de suivi sont détaillés dans notre page <Link to="/informations/livraison">Livraison</Link>. Une commande peut être annulée depuis <Link to="/mes-commandes">Mes commandes</Link> avant sa prise en charge par le livreur. Si NabooPay a déjà confirmé le paiement, SALMANE_UNIVERS devra traiter le remboursement auprès du prestataire et vous en informera par e-mail.</p>
         <p>Les demandes de retour et de remboursement sont expliquées dans <Link to="/informations/retours">Retours et remboursements</Link>.</p>
         <WhatsAppLink>Contacter SALMANE_UNIVERS sur WhatsApp au {SENEORA_WHATSAPP_LABEL}</WhatsAppLink>
-        <p>Adresse e-mail de contact : <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</p>
+        <p>{SENEORA_CONTACT_EMAIL ? <>Adresse e-mail de contact : <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</> : <>Contactez-nous via le formulaire de contact.</>}</p>
       </section>}
 
       {valideSection === 'confidentialite' && <section className="seneora-info-content">
@@ -91,7 +91,7 @@ export default function Informations() {
         <h2>Accès et demandes relatives aux données</h2>
         <p>Un client connecté consulte ses propres commandes. Pour demander l’accès, la correction ou la suppression de données, contactez SALMANE_UNIVERS. Certaines informations de commande peuvent devoir être conservées pour le suivi ou les obligations applicables.</p>
         <WhatsAppLink>Nous contacter sur WhatsApp au {SENEORA_WHATSAPP_LABEL}</WhatsAppLink>
-        <p>Pour les demandes relatives aux données, vous pouvez aussi écrire à <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</p>
+        <p>{SENEORA_CONTACT_EMAIL ? <>Pour les demandes relatives aux données, vous pouvez aussi écrire à <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>.</> : <>Contactez-nous via le formulaire de contact.</>}</p>
       </section>}
       <Footer />
     </main>

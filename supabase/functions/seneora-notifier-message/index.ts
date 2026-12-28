@@ -43,12 +43,11 @@ Deno.serve(async (request: Request) => {
   const brevoApiKey = Deno.env.get('BREVO_API_KEY')
   const senderEmail = Deno.env.get('SENEORA_FROM_EMAIL')
   const senderName = Deno.env.get('SENEORA_FROM_NAME') || 'SALMANE_UNIVERS'
-  const recipientEmail = Deno.env.get('SENEORA_CONTACT_EMAIL') || 'paparafinha20@gmail.com'
+  const recipientEmail = Deno.env.get('SENEORA_CONTACT_EMAIL')?.trim() || ''
 
   if (!authorization?.startsWith('Bearer ')) return respond(401, { error: 'session_required' })
   if (!supabaseUrl || !anonKey || !serviceKey) return respond(503, { error: 'supabase_not_configured' })
 
-  const token = authorization.slice('Bearer '.length).trim()
   let body: { nom?: unknown; email?: unknown; telephone?: unknown; sujet?: unknown; message?: unknown }
   try { body = await request.json() } catch { return respond(400, { error: 'invalid_request' }) }
   const nom = typeof body.nom === 'string' ? body.nom.trim() : ''
@@ -65,15 +64,13 @@ Deno.serve(async (request: Request) => {
     return respond(400, { error: 'invalid_message' })
   }
 
-  if (token !== anonKey) {
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authorization } },
-      auth: { persistSession: false, autoRefreshToken: false },
-    })
-    const { data: { user }, error: authError } = await userClient.auth.getUser()
-    if (authError || !user?.email) return respond(401, { error: 'invalid_session' })
-    email = user.email
-  }
+  const userClient = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const { data: { user }, error: authError } = await userClient.auth.getUser()
+  if (authError || !user?.email) return respond(401, { error: 'invalid_session' })
+  email = user.email
 
   const serviceClient = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
   const clientIp = request.headers.get('cf-connecting-ip')?.trim()
@@ -114,6 +111,8 @@ Deno.serve(async (request: Request) => {
     console.error('Client message saved but Brevo email is not configured')
     return respond(200, { saved: true, emailSent: false, confirmationSent: false })
   }
+  if (!recipientEmail) console.error('SENEORA_CONTACT_EMAIL is not configured; skipping the shop notification')
+  const canNotifyShop = Boolean(recipientEmail)
 
   const subjectEmail = `Nouveau message client · ${sujet || 'Sans sujet'}`
   const textContent = [
@@ -168,18 +167,20 @@ Deno.serve(async (request: Request) => {
   }
 
   const [emailSent, confirmationSent] = await Promise.all([
-    envoyerEmail('client message notification', {
-      sender: { email: senderEmail, name: senderName },
-      to: [{ email: recipientEmail, name: 'SALMANE_UNIVERS' }],
-      replyTo: { email, name: nom },
-      subject: subjectEmail,
-      textContent,
-      htmlContent,
-    }),
+    canNotifyShop
+      ? envoyerEmail('client message notification', {
+          sender: { email: senderEmail, name: senderName },
+          to: [{ email: recipientEmail, name: 'SALMANE_UNIVERS' }],
+          replyTo: { email, name: nom },
+          subject: subjectEmail,
+          textContent,
+          htmlContent,
+        })
+      : Promise.resolve(false),
     envoyerEmail('client message confirmation', {
       sender: { email: senderEmail, name: senderName },
       to: [{ email, name: nom }],
-      replyTo: { email: recipientEmail, name: 'SALMANE_UNIVERS' },
+      ...(recipientEmail ? { replyTo: { email: recipientEmail, name: 'SALMANE_UNIVERS' } } : {}),
       subject: confirmationSubject,
       textContent: confirmationText,
       htmlContent: confirmationHtml,

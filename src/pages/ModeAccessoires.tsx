@@ -9,6 +9,7 @@ const rayons = [
     description: 'Des essentiels bien choisis pour affirmer votre style.',
     repere: 'H',
     classe: 'homme',
+    image: '/images_Parf/pullpantalon.jpeg',
   },
   {
     categorie: 'Vêtements femme',
@@ -16,6 +17,7 @@ const rayons = [
     description: 'Des pièces élégantes pour toutes vos envies.',
     repere: 'F',
     classe: 'femme',
+    image: '/images_Parf/robefemme.jpeg',
   },
   {
     categorie: 'Montres',
@@ -23,6 +25,7 @@ const rayons = [
     description: 'Le détail qui accompagne chaque instant.',
     repere: '01',
     classe: 'montres',
+    image: '/images_Parf/montre1.jpeg',
   },
   {
     categorie: 'Chaussures',
@@ -30,6 +33,7 @@ const rayons = [
     description: 'Trouvez la paire qui complète votre allure.',
     repere: '02',
     classe: 'chaussures',
+    image: '/images_Parf/newbalance.jpeg',
   },
 ] as const
 
@@ -70,6 +74,8 @@ export default function ModeAccessoires() {
               >
                 <span className="seneora-fashion-card-index">0{index + 1}</span>
                 <span className="seneora-fashion-card-mark" aria-hidden="true">{rayon.repere}</span>
+                {rayon.image && <img className="seneora-fashion-card-image" src={rayon.image} alt="" loading="lazy" decoding="async" />}
+                <span className="seneora-fashion-card-shade" />
                 <span className="seneora-fashion-card-copy">
                   <span className="seneora-fashion-card-count">{loading ? 'Catalogue…' : `${nombre} article${nombre > 1 ? 's' : ''}`}</span>
                   <strong>{rayon.titre}</strong>

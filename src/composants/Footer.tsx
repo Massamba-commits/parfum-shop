@@ -13,7 +13,7 @@ export default function Footer() {
         <Link to="/informations/conditions">Conditions de vente</Link>
         <Link to="/informations/confidentialite">Confidentialité</Link>
         <a href={SENEORA_WHATSAPP_URL} target="_blank" rel="noreferrer">WhatsApp · {SENEORA_WHATSAPP_LABEL} ↗</a>
-        <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>
+        {SENEORA_CONTACT_EMAIL && <a href={`mailto:${SENEORA_CONTACT_EMAIL}`}>{SENEORA_CONTACT_EMAIL}</a>}
       </nav>
     </footer>
   )
