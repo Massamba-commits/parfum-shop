@@ -394,7 +394,7 @@ Configurer les secrets dans **Supabase → Edge Functions → Secrets** (ou avec
 | `BREVO_API_KEY` | Clé API Brevo autorisée à envoyer des e-mails transactionnels. |
 | `SENEORA_FROM_EMAIL` | Adresse expéditeur vérifiée dans Brevo. |
 | `SENEORA_FROM_NAME` | Nom visible de l’expéditeur; valeur par défaut `SENEORA`. |
-| `SENEORA_CONTACT_EMAIL` | Destinataire des alertes de nouveaux messages; facultatif, l’adresse publique de contact est utilisée par défaut. |
+| `SENEORA_CONTACT_EMAIL` | Destinataire des alertes de nouveaux messages et des notifications d’annulation; facultatif. Sans cette variable, le message est enregistré mais les e-mails internes ne sont pas envoyés. |
 
 Les e-mails d’inscription/confirmation/mot de passe utilisent le SMTP de Supabase Auth. Les e-mails de changement d’état de livraison utilisent la fonction Edge et l’API Brevo; une clé SMTP Brevo n’est pas interchangeable avec `BREVO_API_KEY`. Pour limiter les spams, `SENEORA_FROM_EMAIL` doit utiliser le domaine que SENEORA contrôle et qui est authentifié dans Brevo. Copier les enregistrements DKIM/DMARC demandés dans le DNS chez le fournisseur du domaine; ne pas créer un deuxième enregistrement SPF si le domaine en possède déjà un. Brevo indique que l’authentification améliore les chances d’arrivée en boîte de réception, sans la garantir.
 

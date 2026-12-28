@@ -476,16 +476,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .seneora-fashion-error { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 18px; padding: 12px 15px; color: #793b40; background: #fbefed; font-size: 11px; }
 .seneora-fashion-error button { border: 0; color: inherit; background: transparent; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .seneora-fashion-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.seneora-fashion-card { position: relative; display: flex; min-height: 310px; align-items: end; overflow: hidden; padding: 25px; color: #30252a; text-decoration: none; background: #e9dfd7; }
+.seneora-fashion-card { position: relative; display: flex; min-height: 310px; align-items: end; overflow: hidden; padding: 0; color: #30252a; text-decoration: none; background: #e9dfd7; --seneora-scrim: linear-gradient(180deg, rgba(0,0,0,.15) 25%, rgba(0,0,0,.55) 100%); }
+.seneora-fashion-card-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.seneora-fashion-card-shade { position: absolute; inset: 0; background: var(--seneora-scrim); z-index: 0; }
 .seneora-fashion-card::before { position: absolute; top: -65px; right: -38px; width: 250px; height: 250px; border: 1px solid currentColor; border-radius: 50%; content: ''; opacity: .14; }
 .seneora-fashion-card::after { position: absolute; top: 18px; right: 32px; width: 185px; height: 185px; border: 1px solid currentColor; border-radius: 50%; content: ''; opacity: .1; }
 .seneora-fashion-card-homme { color: #f8f5f1; background: linear-gradient(135deg, #6d6661, #302a29); }
 .seneora-fashion-card-femme { background: linear-gradient(135deg, #f3e5df, #d9bdb5); }
 .seneora-fashion-card-montres { background: linear-gradient(135deg, #eadfcf, #c7ad8e); }
 .seneora-fashion-card-chaussures { color: #f8f5f1; background: linear-gradient(135deg, #666d6c, #303938); }
+.seneora-fashion-card-homme, .seneora-fashion-card-chaussures { --seneora-scrim: linear-gradient(180deg, rgba(0,0,0,.25) 25%, rgba(0,0,0,.78) 100%); }
+.seneora-fashion-card-femme, .seneora-fashion-card-montres { --seneora-scrim: linear-gradient(180deg, rgba(255,255,255,.35) 25%, rgba(255,255,255,.82) 100%); }
 .seneora-fashion-card-index { position: absolute; top: 19px; left: 21px; font: italic 13px 'Playfair Display', Georgia, serif; opacity: .75; }
 .seneora-fashion-card-mark { position: absolute; top: 31px; right: 49px; font: italic 104px/.9 'Playfair Display', Georgia, serif; opacity: .18; }
-.seneora-fashion-card-copy { position: relative; z-index: 1; display: grid; justify-items: start; max-width: 360px; }
+.seneora-fashion-card-copy { position: relative; z-index: 1; display: grid; justify-items: start; max-width: 360px; padding: 25px; }
 .seneora-fashion-card-count { margin-bottom: 9px; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; opacity: .76; }
 .seneora-fashion-card-copy > strong { font: 500 clamp(25px, 3vw, 34px)/1.15 'Playfair Display', Georgia, serif; }
 .seneora-fashion-card-description { max-width: 285px; margin-top: 8px; font-size: 11px; line-height: 1.7; opacity: .8; }
@@ -496,7 +500,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .seneora-mode-promo { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-top: 30px; padding: 23px 26px; background: #f0ebe5; }
 .seneora-mode-promo .seneora-eyebrow { margin: 0 0 5px; }
 .seneora-mode-promo h3 { margin: 0; font-size: 22px; }
-@media (max-width: 700px) { .seneora-fashion-heading { padding: 59px 22px 53px; }.seneora-fashion-heading h1 { font-size: 48px; }.seneora-fashion-content { padding: 43px 18px 62px; }.seneora-fashion-grid { gap: 12px; }.seneora-fashion-card { min-height: 270px; padding: 18px; }.seneora-fashion-card-mark { top: 37px; right: 27px; font-size: 82px; }.seneora-mode-promo { align-items: flex-start; flex-direction: column; padding: 20px; } }
+@media (max-width: 700px) { .seneora-fashion-heading { padding: 59px 22px 53px; }.seneora-fashion-heading h1 { font-size: 48px; }.seneora-fashion-content { padding: 43px 18px 62px; }.seneora-fashion-grid { gap: 12px; }.seneora-fashion-card { min-height: 270px; }.seneora-fashion-card-copy { padding: 18px; }.seneora-fashion-card-mark { top: 37px; right: 27px; font-size: 82px; }.seneora-mode-promo { align-items: flex-start; flex-direction: column; padding: 20px; } }
 @media (max-width: 480px) { .seneora-fashion-section-heading { align-items: flex-start; flex-direction: column; }.seneora-fashion-section-heading h2 { font-size: 31px; }.seneora-fashion-grid { grid-template-columns: 1fr; }.seneora-fashion-card { min-height: 250px; }.seneora-fashion-error { align-items: flex-start; flex-direction: column; } }
 .seneora-shop-categories { flex-wrap: wrap; }
 @media (max-width: 900px) { .seneora-nav-links { gap: 14px; }.seneora-brand span { font-size: 18px; letter-spacing: .08em; }.seneora-brand small { font-size: 6px; } }
