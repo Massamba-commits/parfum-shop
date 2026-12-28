@@ -9,7 +9,7 @@ const rayons = [
     description: 'Des essentiels bien choisis pour affirmer votre style.',
     repere: 'H',
     classe: 'homme',
-    image: '/images_Parf/PULL.jpeg',
+    image: '/images_Parf/pullpantalon.jpeg',
   },
   {
     categorie: 'Vêtements femme',
@@ -17,7 +17,7 @@ const rayons = [
     description: 'Des pièces élégantes pour toutes vos envies.',
     repere: 'F',
     classe: 'femme',
-    image: '/images_Parf/femme.jpeg',
+    image: '/images_Parf/robefemme.jpeg',
   },
   {
     categorie: 'Montres',
@@ -25,7 +25,7 @@ const rayons = [
     description: 'Le détail qui accompagne chaque instant.',
     repere: '01',
     classe: 'montres',
-    image: '/images_Parf/montre_cuire.jpeg',
+    image: '/images_Parf/montre1.jpeg',
   },
   {
     categorie: 'Chaussures',
@@ -33,7 +33,7 @@ const rayons = [
     description: 'Trouvez la paire qui complète votre allure.',
     repere: '02',
     classe: 'chaussures',
-    image: '/images_Parf/Shoes_H.jpeg',
+    image: '/images_Parf/newbalance.jpeg',
   },
 ] as const
 
